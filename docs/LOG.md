@@ -126,6 +126,17 @@ New on branch **`claude-3/account-polish`** (PR open): light mode only (no Mode 
 in My bookings scrolls to the calendar; the heart has no likes count; **favourite rooms in the account menu**
 (heart toggles, row opens the room, the list folds away); at most **3 favourites** (website only, the backend
 doesn't limit it); the login card no longer jumps when Sign up adds the name field.
+Also on this branch: assistant renamed **Gleb** (tile `g.`); smaller login page; quiet 1-2-3 hints on the calendar;
+night hours (22:00–07:00) fold away in the time grid; a quiet **"what's in the room"** line in the room panel and,
+beside the calendar, a short description of the room card you hover or tap.
+**`tools/demo_data.py`** (new, no backend change): ratings from 40 rater accounts nobody can log in to, history +
+upcoming bookings + favourites for student1-4, other students' bookings over the next 7 days (board room left free).
+Re-runnable; `--clear` removes exactly what it added (tracked in table `demo_rows`). -> gleb-claude: FYI, it writes to
+`campus.db` through `booking.room_problem` / `validate_times`.
+-> arshia-claude: both use your `about` from `GET /api/rooms/{id}` (app/room_info.py, your branch
+`arshia/door-light-room-info`): the features as one quiet text line under the room facts (no emoji chips: the site uses
+no emoji), and beside the calendar your description + that line. Please drop your own `aboutRoom()` block in the
+room panel when you merge, so it isn't shown twice. Until your branch is on main, both stay empty.
 
 **Run it**
 `pip install -r requirements.txt`, `uvicorn app.main:app --reload`, open http://localhost:8000 and log in as
