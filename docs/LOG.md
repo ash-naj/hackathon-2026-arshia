@@ -213,6 +213,8 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
   toilet; type: usual equipment; no lake views or sofas); quiet study shares only with quiet study; quiet suggestions
   and the assistant use the noise expected at the booked time; room temperature (board: NTC on D0, others
   simulated). 169 tests; site checked in headless Firefox (desktop and phone, both fonts).
+  Then: an Aa button next to EN | DE and on the room display (next to the ear icon); room descriptions are a few
+  words plus tags.
   **-> Velxio: add an NTC Temperature Sensor (VCC 3V3, GND, OUT to D0) and paste the new sketch.**
 
 ---

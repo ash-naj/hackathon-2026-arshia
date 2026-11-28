@@ -442,7 +442,11 @@ dialog::backdrop { background: rgb(10 8 30 / 45%); backdrop-filter: blur(6px); -
 .sheet-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 /* Room description (app/room_info.py) between the title and the buttons */
 .room-about { flex: 1 1 320px; min-width: 0; max-width: 560px; align-self: center; }
-.room-about p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text); }
+.room-about p { margin: 0 0 8px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--text); }
+.feature-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.feature-chips li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--pill);
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.cal-room-in .feature-chips { margin-top: 6px; }
 @media (max-width: 1100px) {
   .sheet-head { flex-wrap: wrap; }
   .room-about { order: 3; flex-basis: 100%; max-width: none; }
@@ -733,7 +737,7 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .shortcuts dd { margin: 0; }
 
 @media (max-width: 900px) {
-  .top-lang { display: none; }
+  .top-lang, .top-font { display: none; }
   .foot-grid { padding: 24px 16px 14px; }
   .foot-bottom { padding: 12px 16px 18px; }
 }
@@ -992,7 +996,7 @@ h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id,
 .search input { transition: padding .4s var(--ease), border-color .2s, box-shadow .2s, background .2s; }
 .search-field .icon, .kbd { transition: left .4s var(--ease), opacity .25s var(--ease); }
 .top-actions { transition: gap .4s var(--ease); }
-.top-actions > .top-lang, #notes-btn, #mine-btn {
+.top-actions > .top-lang, .top-actions > .top-font, #notes-btn, #mine-btn {
   max-width: 260px; transition: max-width .45s var(--ease), opacity .25s var(--ease), padding .45s var(--ease), border-width .45s, margin .45s;
 }
 .menu-wrap { position: relative; }
@@ -1019,7 +1023,7 @@ body.scrolled .topbar.search-open .search { width: min(440px, 100%); }
 body.scrolled .topbar.search-open .search input { padding-right: 44px; cursor: text; }
 body.scrolled .topbar.search-open .search input::placeholder { color: var(--muted); }
 body.scrolled .top-actions { gap: 0; }
-body.scrolled .top-actions > .top-lang, body.scrolled #notes-btn, body.scrolled #mine-btn {
+body.scrolled .top-actions > .top-lang, body.scrolled .top-actions > .top-font, body.scrolled #notes-btn, body.scrolled #mine-btn {
   max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; border-width: 0; margin: 0; overflow: hidden; pointer-events: none;
 }
 body.scrolled .avatar { box-shadow: var(--shadow); }
@@ -1141,7 +1145,6 @@ body.scrolled .menu-quick { display: grid; }
 .night-fold .ic { width: 15px; height: 15px; }
 
 /* What is in the room: one quiet line under the room facts */
-.room-kit { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 
 /* Beside the calendar: short description of the hovered / tapped room card */
 .cal { grid-template-columns: minmax(0, 320px) auto minmax(0, 1fr); }
@@ -1186,6 +1189,10 @@ html.dyslexic body { font-family: var(--font-body); letter-spacing: 0; line-heig
 .a11y-toggle[aria-pressed="true"] .switch { background: var(--brand); }
 .a11y-toggle[aria-pressed="true"] .switch::after { transform: translateX(12px); }
 .a11y-toggle span:not(.switch) { line-height: 1.3; }
+.font-btn { height: 32px; min-width: 38px; padding: 0 9px; border: 0; border-radius: var(--radius); background: var(--surface-2);
+  font-weight: 800; font-size: 14px; color: var(--muted); transition: all var(--speed) var(--ease); }
+.font-btn:hover { color: var(--text); }
+.font-btn[aria-pressed="true"] { background: var(--brand); color: #fff; }
 .step-btn { padding-inline: 8px; }
 .step-btn .ic { width: 17px; height: 17px; }
 .step-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }

@@ -40,10 +40,9 @@ def test_descriptions_say_only_facts():
               "step_free_routes": {"Z.2.10": {"from": "main", "length": 85.0, "points": [[0, 0, 1], [0, 0, 2]]}},
               "accessible_wc": {"Z": [1, 2, 3]}}
     g = room_info.generate({"id": "Z.2.10", "name": "Seminar room", "capacity": 20, "floor": 2}, campus)
-    assert g["features"].split(",") == ["projector", "whiteboard", "step_free_lift", "accessible_wc"]
-    assert g["description_en"] == ("Seminar room for up to 20 people, floor 2, Zentralgebäude (Z). "
-                                   "Good for seminars, group work and presentations. "
-                                   "About 1 min walk from the main entrance.")
+    assert g["features"].split(",") == ["walk:1:main", "step_free_lift", "accessible_wc", "projector", "whiteboard"]
+    assert g["description_en"] == "Seminars, group work, presentations"     # a few words; the rest are tags
+    assert room_info.tag("walk:1:main")["en"] == "1 min from the main entrance"
     no_lift = {**campus, "step_free_routes": {}}
     assert "stairs_only" in room_info.generate({"id": "Z.2.10", "name": "Seminar room", "capacity": 20, "floor": 2},
                                                no_lift)["features"]

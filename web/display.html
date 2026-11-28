@@ -52,6 +52,15 @@
   .when { text-align: right; line-height: 1.15; flex: none; }
   .when b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
   .when span { font-size: 15px; color: var(--muted); }
+  .fontbtn { height: 46px; min-width: 52px; padding: 0 10px; border: 1px solid var(--line); background: var(--white); font-size: 19px; font-weight: bold; color: var(--aau); flex: none; }
+  .fontbtn[aria-pressed="true"] { background: var(--aau); border-color: var(--aau); color: #fff; }
+  /* dyslexia-friendly font (OpenDyslexic, fonts/, SIL Open Font License), the same switch as the website's "Aa";
+     the font is very wide, so it is scaled down by its x-height to keep the 800x480 layout */
+  @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 100 600; }
+  @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 601 1000; }
+  html.dyslexic { --font: "OpenDyslexic", Arial, sans-serif; }
+  html.dyslexic, html.dyslexic * { font-size-adjust: 0.44 !important; }
+  html.dyslexic .label { letter-spacing: 0; }
   .langbtn { height: 46px; min-width: 52px; padding: 0 10px; border: 1px solid var(--line); background: var(--white); font-size: 17px; font-weight: bold; color: var(--aau); }
   .sos { height: 48px; padding: 0 16px; background: var(--sos); color: #fff; font-size: 20px; font-weight: bold; display: inline-flex; align-items: center; gap: 8px; }
 
@@ -185,6 +194,7 @@
     <span class="vr"></span>
     <span class="roomid" id="label">Room</span>
     <span class="ear hidden" id="ear" role="img"></span>
+    <button class="fontbtn" id="font" aria-pressed="false">Aa</button>
     <div class="when" aria-hidden="true"><b id="clock">--:--</b><span id="date"></span></div>
     <button class="langbtn" id="lang"></button>
     <button class="sos" id="sos"></button>
@@ -348,7 +358,7 @@
   const T = {
     en: {
       voice_kicker: "Gleb heard", listening: "Listening…",
-      lang_btn: "DE", lang_aria: "Deutsch", sos: "SOS", sos_aria: "Emergency", back: "Back", done: "Done", cancel: "Cancel",
+      lang_btn: "DE", lang_aria: "Deutsch", font_aria: "Dyslexia-friendly font", sos: "SOS", sos_aria: "Emergency", back: "Back", done: "Done", cancel: "Cancel",
       prev: "Previous", next: "Next", open: "Open",
       state_label: "This room now",
       st_free: "Free", st_notbooked: "Not booked", st_booked: "Booked", st_closed: "Closed", st_unbookable: "Open",
@@ -387,7 +397,7 @@
     },
     de: {
       voice_kicker: "Gleb hat gehört", listening: "Hört zu…",
-      lang_btn: "EN", lang_aria: "English", sos: "SOS", sos_aria: "Notfall", back: "Zurück", done: "Fertig", cancel: "Abbrechen",
+      lang_btn: "EN", lang_aria: "English", font_aria: "Schrift für Legasthenie", sos: "SOS", sos_aria: "Notfall", back: "Zurück", done: "Fertig", cancel: "Abbrechen",
       prev: "Zurück", next: "Weiter", open: "Öffnen",
       state_label: "Dieser Raum jetzt",
       st_free: "Frei", st_notbooked: "Nicht gebucht", st_booked: "Gebucht", st_closed: "Geschlossen", st_unbookable: "Offen",
@@ -1056,6 +1066,7 @@
   function applyText() {
     document.documentElement.lang = lang;
     $("lang").textContent = t("lang_btn"); $("lang").setAttribute("aria-label", t("lang_aria"));
+    $("font").setAttribute("aria-label", t("font_aria")); $("font").title = t("font_aria");
     $("sos").innerHTML = ic("alert") + t("sos"); $("sos").setAttribute("aria-label", t("sos_aria"));
     $("prev").innerHTML = ic("left"); $("prev").setAttribute("aria-label", t("prev"));
     $("next").innerHTML = ic("right"); $("next").setAttribute("aria-label", t("next"));
@@ -1079,6 +1090,20 @@
     try { localStorage.setItem("roomv-lang", lang); } catch {}
     applyText();
   });
+
+  /* ---------- dyslexia-friendly font: the same choice as the website (localStorage "roomv-a11y", web/js/a11y.js) ---------- */
+  let a11y = {};
+  try { a11y = JSON.parse(localStorage.getItem("roomv-a11y") || "{}") || {}; } catch {}
+  function applyFont() {
+    document.documentElement.classList.toggle("dyslexic", Boolean(a11y.dyslexic));
+    $("font").setAttribute("aria-pressed", String(Boolean(a11y.dyslexic)));
+  }
+  $("font").addEventListener("click", () => {
+    a11y.dyslexic = !a11y.dyslexic;
+    try { localStorage.setItem("roomv-a11y", JSON.stringify(a11y)); } catch {}
+    applyFont();
+  });
+  applyFont();
 
   /* ---------- keyboard ---------- */
   addEventListener("keydown", (e) => {

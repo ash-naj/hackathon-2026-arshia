@@ -16,7 +16,7 @@ def test_descriptions_are_fixed_and_fit_the_room_type():
     assert "pcs" in room_info.generate(pc)["features"].split(",")
     hall = room_info.generate({"id": "HS 1", "name": "Lecture hall", "capacity": 300})
     assert {"microphone", "tiered"} <= set(hall["features"].split(","))
-    assert "for up to 300 people" in hall["description_en"] and "Hörsaal" in hall["description_de"]
+    assert hall["description_en"] == "Lectures and talks" and hall["description_de"] == "Vorlesungen und Vorträge"
 
 
 def test_an_edited_description_is_kept(app_env):

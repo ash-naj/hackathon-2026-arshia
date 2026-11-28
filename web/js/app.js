@@ -634,10 +634,10 @@ function ratingBox(r) {
   return `<details class="rating-box"><summary>${ic("star")} ${esc(t("ratings"))}</summary><div class="rating-body">${avg}${mine}</div></details>`;
 }
 
-// What the room is like (app/room_info.py), in the header's free space; its features are in roomFeatures' line.
+// What the room is like (app/room_info.py), in the header's free space: what it's good for, in a few words, and tags.
 function aboutRoom(r) {
   if (!r.about) return "";
-  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p></div>`;
+  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p>${roomTags(r)}</div>`;
 }
 
 function renderSheetHead() {
@@ -654,7 +654,6 @@ function renderSheetHead() {
         <span class="meta"><svg class="icon"><use href="#i-sound"/></svg>${r.board && !r.live ? "— dB" : `${r.noise_db.toFixed(0)} dB · ${esc(t(`noise_${r.noise_class}`))}`}</span>
         ${r.temp_c != null ? `<span class="meta" title="${esc(t("temp_title"))}"><svg class="icon"><use href="#i-temp"/></svg>${celsius(r.temp_c)}</span>` : ""}
       </div>
-      ${roomFeatures(r)}
     </div>
     ${aboutRoom(r)}
     <div class="sheet-tools">
@@ -672,11 +671,13 @@ function renderSheetHead() {
   $("sh-now").innerHTML = `<div class="block-title"><h3>${t("right_now")}</h3></div>${r.board ? boardCard(r) : ""}<div class="now-list">${now}</div>${sensorCheck(r)}${ghost}${ratingBox(r)}`;
 }
 
-// The room's furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), then
-// its features (app/room_info.py, `about`): one quiet line.
-function roomFeatures(r) {
-  const items = [...(r.furniture || []).map((k) => t(`furniture_${k}`)), ...(r.about?.features || []).map((f) => f[lang] ?? f.en)];
-  return items.length ? `<p class="room-kit">${items.map(esc).join(" · ")}</p>` : "";
+// The room's tags (app/room_info.py, `about.features`: walk, step-free, accessible toilet, equipment), then its
+// furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses)
+function roomTags(r) {
+  const items = [...(r.about?.features || []).map((f) => [f.icon, f[lang] ?? f.en]),
+    ...(r.furniture || []).map((k) => ["🪑", t(`furniture_${k}`)])];
+  return items.length ? `<ul class="feature-chips">${items.map(([icon, text]) =>
+    `<li><span aria-hidden="true">${icon}</span>${esc(text)}</li>`).join("")}</ul>` : "";
 }
 
 // Beside the calendar: the hovered or tapped room card's name and furniture (loaded once per room)
@@ -693,7 +694,7 @@ function wireCalRoom() {
     const room = await details.get(id);
     if (shown !== id) return;
     box.innerHTML = `<div class="cal-room-in"><b>${esc(r.label || r.id)}</b> <span class="muted">${esc(r.label ? `${r.id} · ${r.name}` : r.name)}</span>
-      ${room ? roomFeatures(room) : ""}</div>`;
+      ${room ? roomTags(room) : ""}</div>`;
   };
   $("picker").querySelector(".picks").addEventListener("mouseover", show);
   $("picker").querySelector(".picks").addEventListener("click", show);
@@ -742,19 +743,23 @@ function setStepFree(on) {
   }
 }
 
-// The profile menu's accessibility switches (step-free routes, dyslexia-friendly font)
+// The accessibility switches: step-free routes (profile menu), dyslexia-friendly font ("Aa" next to EN | DE, and
+// the profile menu for phones, where the top bar has no room for it)
 function syncA11y() {
   $("a11y-step").setAttribute("aria-pressed", String(a11y("stepFree")));
   $("a11y-font").setAttribute("aria-pressed", String(a11y("dyslexic")));
+  $("font-btn").setAttribute("aria-pressed", String(a11y("dyslexic")));
 }
 
 function wireA11y() {
   syncA11y();
   $("a11y-step").addEventListener("click", () => setStepFree(!a11y("stepFree")));
-  $("a11y-font").addEventListener("click", () => {
+  const toggleFont = () => {
     setA11y("dyslexic", !a11y("dyslexic"));
     syncA11y();
-  });
+  };
+  $("a11y-font").addEventListener("click", toggleFont);
+  $("font-btn").addEventListener("click", toggleFont);
 }
 
 const celsius = (c) => `${c.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C`;

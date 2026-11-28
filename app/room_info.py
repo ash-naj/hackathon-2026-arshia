@@ -1,8 +1,8 @@
-"""What each room is like: a short description and its features, in English and German.
+"""What each room is like: a few words on what it's good for and its tags (features), in English and German.
 
 Only what we know or what every room of that type has, nothing made up per room (no views, no sofas):
-- From the campus plan (web/map3d/campus.json, built from campusplan.aau.at): building, floor, seats, the walk from
-  the main entrance (or the nearest door), whether there is a step-free way in (corridors and lifts only, see
+- From the campus plan (web/map3d/campus.json, built from campusplan.aau.at): the walk from the main entrance (or
+  the nearest door, tag "walk:<minutes>:<main|door>"), whether there is a step-free way in (corridors and lifts only, see
   tools/campus3d/gen_routes.py "step_free_routes") and whether the floor has an accessible toilet ("accessible_wc").
 - By room type: the usual equipment (seminar rooms a projector and whiteboard, computer rooms PCs, lecture halls
   a microphone and tiered seating). That is typical for AAU rooms, not checked room by room.
@@ -24,9 +24,9 @@ FEATURES = {
     "microphone": ("🎤", "Microphone and speakers", "Mikrofon und Lautsprecher"),
     "tiered": ("🏟️", "Tiered seating", "Ansteigende Sitzreihen"),
     "step_free": ("♿", "Step-free access", "Stufenlos erreichbar"),
-    "step_free_lift": ("♿", "Step-free access by lift", "Stufenlos mit dem Lift"),
-    "stairs_only": ("🪜", "Stairs only: no lift in the campus plan", "Nur über Stiegen: kein Lift im Campusplan"),
-    "accessible_wc": ("🚻", "Accessible toilet on this floor", "Barrierefreies WC auf dieser Etage"),
+    "step_free_lift": ("♿", "Step-free by lift", "Stufenlos mit Lift"),
+    "stairs_only": ("🪜", "Stairs only", "Nur über Treppen"),
+    "accessible_wc": ("🚻", "Accessible toilet on this floor", "Barrierefreies WC auf der Etage"),
 }
 
 # the usual equipment of each room type
@@ -37,17 +37,14 @@ BY_TYPE = {
     "Group work room": ["whiteboard", "screen"],
     "Student work room": ["sockets"],
 }
-TYPE_DE = {"Seminar room": "Seminarraum", "Computer room": "Computerraum", "Group work room": "Gruppenarbeitsraum",
-           "Student work room": "Studierendenarbeitsraum", "Lecture hall": "Hörsaal"}
-GOOD_FOR = {   # (English, German)
-    "pcs": ("Good for coding and lab work.", "Gut zum Programmieren und für Übungen am PC."),
-    "talks": ("Built for lectures and talks.", "Für Vorlesungen und Vorträge gebaut."),
-    "small": ("Good for small groups and quiet study.", "Gut für kleine Gruppen und ruhiges Lernen."),
-    "between": ("Good for studying between classes.", "Gut zum Lernen zwischen den Lehrveranstaltungen."),
-    "group": ("Good for group work.", "Gut für Gruppenarbeit."),
-    "seminar": ("Good for seminars, group work and presentations.",
-                "Gut für Seminare, Gruppenarbeit und Präsentationen."),
-    "big": ("Good for seminars and presentations.", "Gut für Seminare und Präsentationen."),
+GOOD_FOR = {   # (English, German): what the room is good for, in a few words
+    "pcs": ("Coding and lab work", "Programmieren und PC-Übungen"),
+    "talks": ("Lectures and talks", "Vorlesungen und Vorträge"),
+    "small": ("Small groups, quiet study", "Kleine Gruppen, ruhiges Lernen"),
+    "between": ("Studying between classes", "Lernen zwischen Lehrveranstaltungen"),
+    "group": ("Group work", "Gruppenarbeit"),
+    "seminar": ("Seminars, group work, presentations", "Seminare, Gruppenarbeit, Präsentationen"),
+    "big": ("Seminars and presentations", "Seminare und Präsentationen"),
 }
 WALK_M_PER_MIN = 72   # 1.2 m/s, the same as the website's "Show the way"
 
@@ -67,45 +64,42 @@ def good_for(name: str, capacity: int) -> str:
 
 
 def generate(room: sqlite3.Row | dict, campus: dict | None = None) -> dict:
-    """The description of one room from its type and seats and, with the map data, the campus plan's facts."""
+    """What one room is good for and its tags, from its type and seats and, with the map data, the campus plan."""
     campus = campus or {}
     name, capacity, rid = room["name"], room["capacity"], room["id"]
     floor = room["floor"] if "floor" in room.keys() else None
-    features = list(BY_TYPE.get(name, BY_TYPE["Seminar room"]))
-    type_de = TYPE_DE.get(name, name)
-    en = [f"{name} for up to {capacity} people"]
-    de = [f"{type_de} für bis zu {capacity} Personen"]
     building = next((b for b in campus.get("buildings", []) if b["id"] == rid.split(".")[0]), None)
-    if building and floor is not None:
-        named = f"{building['name']} ({building['id']})" if building.get("name") else None
-        en[0] += f", floor {floor}, {named or 'building ' + building['id']}"
-        de[0] += f", Etage {floor}, {named or 'Gebäude ' + building['id']}"
-    en[0] += "."
-    de[0] += "."
-    key = good_for(name, capacity)
-    en.append(GOOD_FOR[key][0])
-    de.append(GOOD_FOR[key][1])
+    tags = []
     route = campus.get("routes", {}).get(rid)
     if route:
-        minutes = max(1, round(route["length"] / WALK_M_PER_MIN))
-        if route["from"] == "main":
-            en.append(f"About {minutes} min walk from the main entrance.")
-            de.append(f"Etwa {minutes} Min. zu Fuß vom Haupteingang.")
-        else:
-            en.append(f"About {minutes} min walk from the nearest entrance.")
-            de.append(f"Etwa {minutes} Min. zu Fuß vom nächsten Eingang.")
+        tags.append(f"walk:{max(1, round(route['length'] / WALK_M_PER_MIN))}:{route['from']}")
     if "step_free_routes" in campus and route:
         step_free = campus["step_free_routes"].get(rid)
         if step_free is None:
-            features.append("stairs_only")
+            tags.append("stairs_only")
         elif len({p[2] for p in step_free["points"]}) > 1:
-            features.append("step_free_lift")
+            tags.append("step_free_lift")
         else:
-            features.append("step_free")
+            tags.append("step_free")
     if building and floor in campus.get("accessible_wc", {}).get(building["id"], []):
-        features.append("accessible_wc")
-    return {"room_id": rid, "description_en": " ".join(en), "description_de": " ".join(de),
-            "features": ",".join(features)}
+        tags.append("accessible_wc")
+    tags += BY_TYPE.get(name, BY_TYPE["Seminar room"])
+    en, de = GOOD_FOR[good_for(name, capacity)]
+    return {"room_id": rid, "description_en": en, "description_de": de, "features": ",".join(tags)}
+
+
+def tag(key: str) -> dict | None:
+    """A tag for the API: {key, icon, en, de}; "walk:<minutes>:<main|door>" is the walk from the entrance."""
+    if key.startswith("walk:"):
+        _, minutes, start = key.split(":")
+        if start == "main":
+            return {"key": "walk", "icon": "🚶", "en": f"{minutes} min from the main entrance",
+                    "de": f"{minutes} Min. vom Haupteingang"}
+        return {"key": "walk", "icon": "🚶", "en": f"{minutes} min from the nearest entrance",
+                "de": f"{minutes} Min. vom nächsten Eingang"}
+    if key in FEATURES:
+        return {"key": key, "icon": FEATURES[key][0], "en": FEATURES[key][1], "de": FEATURES[key][2]}
+    return None
 
 
 def seed(conn: sqlite3.Connection, campus: dict | None = None) -> None:
@@ -122,6 +116,5 @@ def about(conn: sqlite3.Connection, room_id: str) -> dict | None:
     row = conn.execute("SELECT * FROM room_info WHERE room_id = ?", (room_id,)).fetchone()
     if not row:
         return None
-    features = [{"key": k, "icon": FEATURES[k][0], "en": FEATURES[k][1], "de": FEATURES[k][2]}
-                for k in row["features"].split(",") if k in FEATURES]
+    features = [t for k in row["features"].split(",") if (t := tag(k))]
     return {"description": {"en": row["description_en"], "de": row["description_de"]}, "features": features}

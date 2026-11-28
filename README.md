@@ -68,16 +68,18 @@ favourites); run it again for fresh data, `--clear` removes it.
   (`step_free_routes`, `gen_routes.py`); the toast says "lift to floor N" and the time includes about a minute per
   ride. Every bookable room has one; a room no lift reaches (V's floor 0: the plan has no lift in V) says so instead
   of drawing stairs. Outside doors are taken as step-free (the plan doesn't say).
-- **Accessibility:** step-free routes (above); a **dyslexia-friendly font** (profile menu > "Dyslexia-friendly font":
-  the whole site, also the login page, in OpenDyslexic, `web/fonts`, SIL Open Font License, scaled so the layout
-  still fits; both choices are remembered in the browser, `web/js/a11y.js`); every room says whether it has
+- **Accessibility:** step-free routes (above); a **dyslexia-friendly font** (the **Aa** button next to EN | DE, on
+  phones in the profile menu; on the room display the Aa button in its top bar): the whole site, also the login
+  page, in OpenDyslexic (`web/fonts`, SIL Open Font License), scaled so the layout still fits; the choices are
+  remembered in the browser (`web/js/a11y.js`, the display reads the same setting); every room says whether it has
   step-free access (or by lift) and an accessible toilet on its floor (from the plan's "WC Behinderte(n)" rooms);
   **voice commands** ("Okay Gleb, ...") so the room display works for people who can't reach or touch it (wheelchair
   users, limited arm movement, low vision); the room display's **fire-alarm alert** for deaf students.
-- **Room descriptions** (`app/room_info.py`): only facts: type, seats, floor and building, the walk from the main
-  entrance (from the routes), step-free access and an accessible toilet on the floor (from the plan), plus the usual
-  equipment of the room type (seminar rooms a projector and whiteboard, computer rooms PCs, lecture halls a microphone
-  and tiered seats; typical for AAU, not checked room by room). No made-up views or furniture.
+- **Room descriptions** (`app/room_info.py`): a few words on what the room is good for ("Small groups, quiet study")
+  and tags, facts only: minutes from the entrance (from the routes), step-free access and an accessible toilet on the
+  floor (from the plan), and the usual equipment of the room type (seminar rooms a projector and whiteboard,
+  computer rooms PCs, lecture halls a microphone and tiered seats; typical for AAU, not checked room by room). No
+  made-up views.
 - **Room temperature:** the board room's comes from a thermometer on the board (see "The board"; none = nothing
   shown); every other room's is simulated (20.5-22.5 °C, a little warmer with people in it). Shown in the room panel.
 - **Notifications** (bell next to My bookings, unread counter, "Mark all as read"): booking starts in 10 min, ends in
