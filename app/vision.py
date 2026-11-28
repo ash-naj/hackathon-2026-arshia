@@ -104,15 +104,23 @@ class Room:
 
     def __init__(self):
         self.people = deque(maxlen=3)
-        self.items = deque(maxlen=4)
+        self.items = deque(maxlen=6)
+        self.held = 0   # items counted as left behind until no frame of the last 6 shows them
 
     def add(self, people: int, items: int) -> tuple[int, int]:
         self.people.append(people)
         self.items.append(items)
         if any(self.people):
+            self.held = 0
             return max(1, sorted(self.people)[len(self.people) // 2]), 0
+        # An item near the score threshold shows up in only every 2nd or 3rd low-res frame: 2 of the last 6 frames
+        # (~7 s in Velxio) count it, and it stays until none of the last 6 shows it. One stray detection never counts.
         seen = [n for n in self.items if n]
-        return 0, (min(seen) if len(seen) >= 3 else 0)
+        if len(seen) >= 2:
+            self.held = min(seen)
+        elif not seen:
+            self.held = 0
+        return 0, self.held
 
 
 class Vision:
@@ -120,9 +128,17 @@ class Vision:
 
     def __init__(self, key: bytes, record: Callable[[str, int, int], None]):
         import onnxruntime   # imported here so the backend and tests run without it when vision is off
-        self.session = onnxruntime.InferenceSession(str(MODEL), providers=["CPUExecutionProvider"])
+        options = onnxruntime.SessionOptions()
+        providers = ["CPUExecutionProvider"]
+        if "DmlExecutionProvider" in onnxruntime.get_available_providers():
+            # onnxruntime-directml (Windows): YOLO on any graphics card via DirectX, ~40 ms per frame instead of ~300 ms
+            options.enable_mem_pattern = False
+            options.execution_mode = onnxruntime.ExecutionMode.ORT_SEQUENTIAL
+            providers.insert(0, "DmlExecutionProvider")
+        self.session = onnxruntime.InferenceSession(str(MODEL), options, providers=providers)
         self.input = self.session.get_inputs()[0].name
         self.size = self.session.get_inputs()[0].shape[2]
+        self.session.run(None, {self.input: np.zeros((1, 3, self.size, self.size), np.float32)})   # warm-up
         self.key, self.record = key, record
         self.latest: dict[str, bytes] = {}
         self.rooms: dict[str, Room] = defaultdict(Room)
@@ -134,6 +150,7 @@ class Vision:
             handler.setFormatter(logging.Formatter("%(asctime)s camera: %(message)s", "%H:%M:%S"))
             log.addHandler(handler)
             log.setLevel(logging.INFO)
+        log.info("%s on %s", MODEL.name, "the GPU (DirectML)" if providers[0] == "DmlExecutionProvider" else "the CPU")
         threading.Thread(target=self.run, daemon=True, name="vision").start()
 
     def submit(self, room_id: str, payload: bytes) -> None:

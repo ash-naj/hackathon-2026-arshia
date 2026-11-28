@@ -48,6 +48,10 @@ favourites); run it again for fresh data, `--clear` removes it.
   `uv run --with shapely python tools/campus3d/gen_campus.py`, then the walking routes with
   `uv run --with shapely --with scipy python tools/campus3d/gen_routes.py` (then restart the backend: it reads the
   bookable rooms).
+- **Furniture wishes (assistant only):** a few rooms have a sofa, a big table or cushion seats (made-up demo data in
+  `FURNITURE`, `app/assistant.py`; not shown anywhere else on the site). Ask the assistant e.g. "I want a room with a
+  comfortable sofa tomorrow at 14" or "Raum mit großem Tisch": it puts free rooms with that furniture first and says
+  "OK, booking N.1.45 for you: it has a sofa and is free when you need it"; if none is free then, it says so.
 - **Show the way:** every bookable room and lecture hall has a "Show the way" button: a blue route on the 3D map,
   drawn over everything, with a dot walking it, from the main entrance (Z, floor 1) along corridors, through the
   Aula, over the bridges and up or down the stairs to the room's door, plus distance and walking time. Rooms more
@@ -70,7 +74,7 @@ favourites); run it again for fresh data, `--clear` removes it.
   and suggestions, and the campus simulator doesn't book them. People sitting in a room without a booking take seats from
   sharers but **don't block booking the whole room** (a private booking just moves them out).
 - **Room display (board room):** the board has no display or speaker, so when it runs the backend opens a small
-  window (Edge or Chrome) that acts as its touch display: book-a-room QR, soundscapes, selfie QR (your webcam),
+  window (Edge or Chrome) that acts as its touch display: book-a-room QR, soundscapes, selfie QR (board camera),
   take a break, SOS (simulated police call), a break reminder every 45 min and a fire-alarm alert for deaf students
   (from the alarm's sound); a sideways-scrolling row of big buttons sized for the E84 kit's 4.3" 800x480 screen
   (`web/display.html`, API in `docs/PLAN.md`, "Room display"). It closes when the board stops. **On another device**
@@ -81,12 +85,12 @@ favourites); run it again for fresh data, `--clear` removes it.
   http://localhost:8000/display.html?room=Z.1.04&token=dev-display.
 - **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
   selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
-  the trigger (it notices someone talking); the laptop's microphone records the sentence (Velxio's simulated one loses
-  most of the sound; a real board streams its own with `SEND_SPEECH 1`); Vosk turns it into text (~0.15 s on the CPU,
-  41 MB model downloaded from alphacephei.com on the first start); the display shows and says the answer. Many ways
-  to say each command ("reserve / grab the room", "put on ocean sounds", "louder", "take a photo", "we're back",
-  "what can you do"): `app/voice.py`, list in `docs/PLAN.md`. `VOICE_ENGINE=whisper` uses Whisper instead (~460 MB;
-  GPU ~0.3 s with `pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"`, CPU ~3 s).
+  the listening signal ("Listening…" on the display); the laptop's microphone records the sentence (Velxio's simulated one loses
+  most of the sound; a real board streams its own with `SEND_SPEECH 1`); Whisper small.en turns it into text (~460 MB,
+  downloaded on the first start; ~0.5 s on an NVIDIA GPU after `pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"`,
+  ~3 s on the CPU); the display shows and says the answer. Many ways to say each command ("reserve / grab the room",
+  "put on ocean sounds", "louder", "take a photo", "we're back", "what can you do"): `app/voice.py`, list in
+  `docs/PLAN.md`. `VOICE_ENGINE=vosk` uses Vosk instead (41 MB, CPU, only the command words; on a slow laptop).
 - **Public website:** `python tools/tunnel.py` (backend running) prints a public `https://...trycloudflare.com`
   address for phones and the jury; the display's QR codes use it. New address on every start. Needs `cloudflared`
   (`winget install --id Cloudflare.cloudflared`). Anyone with the link can use the site and the demo accounts.
@@ -111,7 +115,8 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   `python tools/make_frame_key.py`; the same file must be in the Velxio project, and the backend reads it too (or
   `FRAME_KEY`). Without the key file the board falls back to Arshia's 96x96 person model on the board (yes/no only).
 - **Detection on the laptop:** `app/vision.py` runs **YOLO11s** (Ultralytics, COCO classes, exported to
-  `models/yolo11s_640.onnx`, onnxruntime on the CPU, ~150 ms per frame) on the newest frame only, so nothing queues
+  `models/yolo11s_640.onnx`; on Windows onnxruntime-directml runs it on the graphics card, ~40 ms per frame, else the
+  CPU, ~300 ms) on the newest frame only, so nothing queues
   up. The 320x240 frame is upscaled to 640, so small and far people are still found (12 of 12 and 32 of 32 on
   crowd test pictures, where YOLO11n at 320 found none). It counts **people** (score 0.45+) and things people forget:
   **backpack, handbag, bottle, cup, laptop, mouse, cell phone** (0.50+; suitcase, umbrella and book are left out because a

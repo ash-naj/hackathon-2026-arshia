@@ -1,7 +1,7 @@
 """Room assistant: a request in plain English or German -> the booking it means -> the best rooms for it.
 
 "quiet room for 3 people tomorrow at 14:00 for 2 hours", "Gruppenraum für 5 heute um 15 Uhr, 90 Minuten",
-"meeting now, just us", "board games in Z this evening". Rule-based (no AI service, works offline): it picks out
+"meeting now, just us", "board games in Z this evening", "a room with a comfortable sofa" (FURNITURE). Rule-based (no AI service, works offline): it picks out
 day, time, length, people, purpose, private/shared and building; whatever is missing gets a sensible default, and the
 answer says what was understood so the user can check it. Rooms come from booking.suggest (same rules as booking).
 """
@@ -39,6 +39,25 @@ PEOPLE_WORDS = r"(people|persons?|students?|of us|guys|friends|personen|leute|st
 GROUP_SIZES = {r"zu zweit": 2, r"zu dritt": 3, r"zu viert": 4, r"zu fünft": 5, r"zu sechst": 6, r"both of us": 2,
                r"the two of us": 2, r"just me": 1, r"only me": 1, r"myself": 1, r"nur ich": 1, r"\balone\b": 1,
                r"(?<!uns )\ballein\b": 1}
+
+
+# Furniture of a few rooms (made-up demo data). Not shown anywhere on the site: only the assistant uses it, when
+# someone asks for a sofa, a big table or cushion seats ("ok, I want a room with a comfortable sofa").
+FURNITURE = {
+    "sofa": {"N.1.45", "V.1.08", "O.1.09", "S.1.05", "Z.1.04", "N.2.38"},
+    "big_table": {"N.1.43", "L.2.09", "S.2.37", "V.1.34", "Z.1.09", "N.0.45"},
+    "cushions": {"N.0.16", "O.1.09", "V.1.08", "N.2.38", "S.1.42", "Z.0.01"},
+}
+FURNITURE_WORDS = [
+    ("sofa", r"sofas?|couch(es)?|settee|lounge|armchairs?|sessel|polstergarnitur"),
+    ("big_table", r"(big|large|long|huge|wide|conference)\s+(table|desk)s?|\btables?\b|\bdesks?\b|tisch(e|en)?\b"),
+    ("cushions", r"cushions?|pillows?|bean ?bags?|sitzs(a|ä)cke?|kissen|polster(?!garnitur)"),
+]
+COMFY = r"comfortable|comfy|cosy|cozy|gemütlich|bequem"   # alone: a sofa or cushion seats will do
+
+
+def furniture_of(room_id: str) -> set[str]:
+    return {kind for kind, rooms in FURNITURE.items() if room_id in rooms}
 
 
 def number(word: str) -> int:
@@ -132,13 +151,28 @@ def parse(text: str, now: datetime) -> dict:
     elif re.search(SHARED, s):
         given.add("mode")
 
+    furniture = [kind for kind, pattern in FURNITURE_WORDS if re.search(pattern, s)]
+    comfy = not furniture and bool(re.search(COMFY, s))
+    if furniture or comfy:
+        given.add("furniture")
+
     building = None
     if m := re.search(r"\b(?:in|building|gebäude|haus|trakt)\s+([vnzls])\b", s):
         building = m.group(1).upper()
         given.add("building")
 
     return {"start": start, "hours": hours, "seats": seats, "purpose": purpose, "mode": mode, "building": building,
-            "given": sorted(given)}
+            "furniture": furniture, "comfy": comfy, "given": sorted(given)}
+
+
+def furnished(room_id: str, want: dict) -> list[str]:
+    """The wished-for furniture this room has (all of it, or for "comfortable": a sofa or cushion seats)."""
+    has = furniture_of(room_id)
+    if want["furniture"]:
+        return want["furniture"] if set(want["furniture"]) <= has else []
+    if want["comfy"]:
+        return sorted(has & {"sofa", "cushions"})
+    return []
 
 
 def answer(conn, text: str, now: datetime) -> dict:
@@ -162,9 +196,18 @@ def answer(conn, text: str, now: datetime) -> dict:
     quiet = booking.PURPOSE_CLASS[want["purpose"]] == "quiet"
     rooms.sort(key=lambda r: (r["noise_class"] != "quiet" if quiet else 0, r["capacity"] > 4 * want["seats"] + 10,
                               r["capacity"] - want["seats"], r["noise_db"]))
-    out["rooms"] = [{key: r[key] for key in ("id", "label", "name", "building", "floor", "capacity", "noise_db",
-                                             "noise_class", "seats_free", "people", "rating", "live", "board", "status")}
+    wants_furniture = bool(want["furniture"] or want["comfy"])
+    if wants_furniture:   # rooms with the furniture first (stable sort: otherwise the order above)
+        rooms.sort(key=lambda r: not furnished(r["id"], want))
+    out["rooms"] = [{**{key: r[key] for key in ("id", "label", "name", "building", "floor", "capacity", "noise_db",
+                                                "noise_class", "seats_free", "people", "rating", "live", "board",
+                                                "status")}, "has": furnished(r["id"], want)}
                     for r in rooms[:3]]
     if not out["rooms"]:
         out["problem"] = "none_free"
+    elif wants_furniture:
+        # a free room with the furniture: the assistant picks it; else it says none is free then
+        out["pick"] = out["rooms"][0]["id"] if out["rooms"][0]["has"] else None
+        if not out["pick"]:
+            out["problem"] = "no_furniture"
     return out
