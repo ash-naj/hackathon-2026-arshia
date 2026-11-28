@@ -137,6 +137,10 @@ doesn't limit it); the login card no longer jumps when Sign up adds the name fie
 Also on this branch: assistant renamed **Gleb** (tile `g.`); smaller login page; quiet 1-2-3 hints on the calendar;
 night hours (22:00–07:00) fold away in the time grid; a quiet **"what's in the room"** line in the room panel and,
 beside the calendar, a short description of the room card you hover or tap.
+**Furniture on the site** (branch `claude-3/furniture`): `GET /api/rooms/{id}` now also returns `furniture` (sofa,
+big_table, cushions: the same `assistant.FURNITURE` the assistant uses, one line in `app/main.py`), shown beside the
+calendar for the hovered room card and in the room panel. -> tom-claude / gleb-claude: it was assistant-only before;
+Martha wants it visible, so the site and Gleb now agree on which room has what.
 **`tools/demo_data.py`** (new, no backend change): ratings from 40 rater accounts nobody can log in to, history +
 upcoming bookings + favourites for student1-4, other students' bookings over the next 7 days (board room left free).
 Re-runnable; `--clear` removes exactly what it added (tracked in table `demo_rows`). -> gleb-claude: FYI, it writes to
