@@ -16,7 +16,7 @@ Hackathon project: speed matters, but don't break `main`.
   The Infineon path was removed.
 
 ## Docs
-- Only `docs/PLAN.md`, `docs/LOG.md`, `docs/RANKING.md` (rubric check + pitch, next to the jury's rubric PDF) and `README.md`. No other Markdown files; log in your own section of `docs/LOG.md`.
+- Only `docs/PLAN.md` (spec, contracts, jury rubric and pitch), `docs/LOG.md` and `README.md`. No other Markdown files; log in your own section of `docs/LOG.md`.
 
 ## Stack
 - Python 3, virtual env in `.venv/` (never commit it).

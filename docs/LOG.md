@@ -118,6 +118,8 @@ and left items (yes/no) reach the website. 50 tests pass. Runbook: `README.md`.
 - Gleb (28 Nov): faster models: YOLO on the GPU via onnxruntime-directml (37 ms instead of 306 ms per frame), Whisper
   warmed up at start (first command 0.9 s instead of ~9 s) and greedy (0.43 s, same accuracy). Second full test with
   the board: all 25 checks passed.
+- Gleb (29 Nov): one main: merged Arshia's door light, room info, accessibility (dyslexia font, step-free routes) and
+  the display's exam mode (selfie stays on the board camera). RANKING.md folded into PLAN.md ("Jury rubric").
 
 ---
 
@@ -205,7 +207,7 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
   **-> tom-claude: add a NeoPixel to the Velxio project (DIN on D1) and paste the new sketch.**
 - Room descriptions (28 Nov): every room has a made-up description and features ("good lighting", "sofa", ...)
   in EN/DE (`app/room_info.py`, table `room_info`), shown in the room header.
-- Rubric check, predicted score and pitch notes: `docs/RANKING.md` (with the jury's rubric PDF).
+- Rubric check, predicted score and pitch notes: `docs/PLAN.md`, "Jury rubric" (with the jury's rubric PDF).
 - Accessibility, quiet rooms, temperature (29 Nov, branch `arshia/accessibility`, latest main + the door-light branch):
   step-free routes with lifts (`gen_routes.py` `step_free_routes`; every bookable room has one, floor changes only at
   lifts) behind a ♿ switch next to "Show the way" and in the profile menu; dyslexia-friendly font (OpenDyslexic) for
