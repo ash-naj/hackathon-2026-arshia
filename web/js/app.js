@@ -1286,8 +1286,14 @@ async function ask(text) {
     `${ic(p?.icon ?? "pencil")} ${esc(p?.label ?? u.purpose)}`,
     esc(t(u.mode === "full" ? "private_tag" : "share_tag")),
     u.building ? `${ic("building")} ${esc(t("ask_building", { b: u.building }))}` : "",
+    u.furniture?.length || u.comfy ? `${ic("seat")} ${esc(u.comfy ? t("furn_comfy") : u.furniture.map((k) => t(`furn_${k}`)).join(t("furn_and")))}` : "",
   ].filter(Boolean).map((c) => `<span class="ask-chip">${c}</span>`).join("");
-  const problem = res.problem ? `<p class="ask-problem">${esc(t(`ask_${res.problem === "none_free" ? "none" : res.problem}`))}</p>` : "";
+  const things = (list) => list.map((k) => t(`furn_${k}`)).join(t("furn_and"));
+  const wished = u.furniture?.length ? u.furniture : u.comfy ? ["comfy"] : [];
+  const problem = res.problem ? `<p class="ask-problem">${esc(t(`ask_${res.problem === "none_free" ? "none" : res.problem}`,
+    { things: things(wished) }))}</p>` : "";
+  const top = res.pick && res.rooms[0];   // a room with the wished-for furniture, free at that time
+  const pick = top ? `<p class="ask-pick">${esc(t("ask_pick", { room: top.label || top.id, things: things(top.has) }))}</p>` : "";
   const rooms = res.rooms.map((r) => `
     <div class="ask-room">
       <div><b>${esc(r.label || r.id)}</b> <span class="muted small">${esc(r.label ? `${r.id} · ${r.name}` : r.name)}</span></div>
@@ -1296,10 +1302,11 @@ async function ask(text) {
         <span>${ic("seat")} ${esc(t("ask_seats_free", { n: r.seats_free }))}</span>
         ${r.rating ? `<span>${ic("star")} ${r.rating}</span>` : ""}
         ${r.board && r.live ? `<span class="live-badge">${esc(t("ask_live"))}</span>` : ""}
+        ${r.has?.length ? `<span class="ask-has">${ic("check")} ${esc(t("ask_has", { things: things(r.has) }))}</span>` : ""}
       </div>
       <button class="btn btn-primary btn-sm" type="button" data-ask-room="${esc(r.id)}">${t("ask_book")}</button>
     </div>`).join("");
-  box.innerHTML = `<div class="ask-understood"><span class="muted small">${t("ask_understood")}:</span>${chips}</div>${problem}
+  box.innerHTML = `<div class="ask-understood"><span class="muted small">${t("ask_understood")}:</span>${chips}</div>${problem}${pick}
     ${rooms ? `<div class="muted small ask-best">${t("ask_best")}</div><div class="ask-rooms">${rooms}</div>` : ""}`;
 }
 

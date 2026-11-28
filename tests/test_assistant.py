@@ -44,3 +44,28 @@ def test_assistant_api_suggests_bookable_rooms(app_env):
     assert c.get("/api/assistant", params={"q": "room at 08:00"}).json()["problem"] == "past"
     assert c.get("/api/assistant", params={"q": "room in 3 weeks on friday"}).status_code == 200
     assert c.get("/api/assistant", params={"q": ""}).status_code == 400
+
+
+@pytest.mark.parametrize("text, furniture, comfy", [
+    ("ok I want to book a room with a comfortable sofa", ["sofa"], False),
+    ("Raum mit großem Tisch für 6 morgen", ["big_table"], False),
+    ("something comfy for 2", [], True),
+    ("Sitzsäcke und ein Sofa bitte", ["sofa", "cushions"], False),
+    ("quiet room for 3 tomorrow", [], False),
+])
+def test_furniture_wishes_are_understood(text, furniture, comfy):
+    want = assistant.parse(text, FRIDAY)
+    assert (want["furniture"], want["comfy"]) == (furniture, comfy)
+
+
+def test_assistant_picks_a_free_room_with_the_furniture(app_env, monkeypatch):
+    monkeypatch.setattr(assistant, "FURNITURE", {"sofa": {"V.1.27"}, "big_table": set(), "cushions": set()})
+    c = TestClient(main.app)
+    res = c.get("/api/assistant", params={"q": "ok I want to book a room with a comfortable sofa tomorrow at 10"}).json()
+    assert res["pick"] == "V.1.27" and res["rooms"][0]["has"] == ["sofa"]
+    s = user(1)                                      # once it's taken, no room with a sofa is free then
+    assert book(s, room="V.1.27", start="2026-11-28T10:00", hours=1, mode="full", seats=1).status_code == 201
+    res = c.get("/api/assistant", params={"q": "a room with a sofa tomorrow at 10"}).json()
+    assert res["pick"] is None and res["problem"] == "no_furniture" and res["rooms"]
+    plain = c.get("/api/assistant", params={"q": "group study for 4 tomorrow at 10"}).json()
+    assert "pick" not in plain and all(r["has"] == [] for r in plain["rooms"])   # no furniture talk unless asked
