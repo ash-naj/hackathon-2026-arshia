@@ -1,12 +1,17 @@
 """Walking routes for the 3D map's "Take me there": from the main entrance (or, for far rooms, the nearest outside door)
 to every lecture hall and seminar room, along corridors, halls, bridges and stairs. Adds "routes" to
 web/map3d/campus.json (run after gen_campus.py): {room id: {from: "main" | "door", start: [x, z, floor],
-points: [[x, z, floor, y], ...], length: metres}}, y = the floor's height in the building the point is in.
+points: [[x, z, floor, y], ...], length: metres}}, "step_free_routes" (the same without stairs) and
+"accessible_wc" ({building: [floors with an accessible toilet]})., y = the floor's height in the building the point is in.
 
 - Walkable: the plan's corridors, halls, entrances, bridges, stairwells and lifts (tools/campus3d/aau_plan.json),
   and the library's reading rooms, joined across door openings; courtyards, other rooms and offices are not.
 - Stairs: the stair flights found in the plan's drawing lines (fetch_plan.py). Two floors are connected only where a
   flight appears on both floors at the same spot (a stairwell); a floor change costs STAIR_COST metres extra.
+- Step-free (wheelchair, pram): the same walk with lifts instead of stairs. Two floors are connected where the plan
+  has a lift on both at the same spot (type 33, "Lift"/"Aufzug"); a ride costs LIFT_COST metres extra. Saved as
+  "step_free_routes" (same shape as "routes"); a room is missing there when no lift reaches its floor (building V has
+  no lift in the plan, so its floor 0 rooms; EXTRA_LIFTS adds lift stops the plan doesn't label).
 - Start: the main entrance, unless the walk from it is longer than FAR metres; then the closest outside door
   (a door on floor 0 or 1, gen_campus.py) if that walk is shorter.
 - End: the room's door (door swings in the plan), else the middle of the wall it shares with a corridor.
@@ -33,6 +38,12 @@ JOIN = 0.3            # m: walkable spaces are grown this much, so neighbours jo
 WALL_PENALTY = 1.6    # cost factor for cells closer than 0.7 m to a wall: paths keep to the middle of corridors
 STAIR_COST = 8.0      # extra metres for one floor up or down
 STAIR_LINK = 3.0      # m: flights on two floors this close belong to one stairwell
+LIFT_COST = 20.0      # extra metres for one floor in a lift (waiting for it)
+LIFT_LINK = 1.0       # m: lifts on two floors this close are one lift shaft
+LIFT_TYPE = 33
+# Lift stops the plan files without the lift label: Nexus's lift (O.1.G / O.2.H) stands right above O.0.D, an unnamed
+# space with a one-letter code like every lift and stairwell; without it Nexus's ground-floor entrances have no lift.
+EXTRA_LIFTS = {"O.0.D"}
 FAR = 150.0           # m: rooms farther than this from the main entrance start at the closest outside door
 WALKABLE_TYPES = {44, 79, 33}   # corridor/hall, stairs, lift (+ "Gang" filed as type 94)
 WALK_THROUGH = {"Lesesaal", "Leseraum"}   # library reading rooms: open halls some group rooms are entered from
@@ -55,6 +66,9 @@ def walkable_space(s):
 
 def main():
     plan = json.loads((HERE / "aau_plan.json").read_text(encoding="utf-8"))
+    for sp in plan["spaces"]:
+        if sp["code"] in EXTRA_LIFTS:
+            sp["type"] = LIFT_TYPE
     campus = json.loads(CAMPUS.read_text(encoding="utf-8"))
     floors = sorted({s["f"] for s in plan["spaces"]})
     flights = {f: [poly(st["poly"]) for st in plan["stairs"] if st["f"] == f] for f in floors}
@@ -103,6 +117,7 @@ def main():
         k = int(np.argmin(d)) if len(d) else None
         return None if k is None or d[k] > within ** 2 else int(ids[f][r[k], c[k]])
 
+    flat = len(rows)                                         # entries so far: walking on one floor
     stair_links = []
     for f in floors:
         if f + 1 not in flights:
@@ -144,6 +159,24 @@ def main():
                 stair_links.append((na, nb))
     graph = coo_matrix((np.concatenate(costs), (np.concatenate(rows), np.concatenate(cols))), shape=(count, count)).tocsr()
 
+    # step-free: the same floors without the stair links, plus a link per lift shaft and floor pair
+    lifts = {f: [(s["b"], poly(s["poly"])) for s in plan["spaces"] if s["f"] == f and s["type"] == LIFT_TYPE]
+             for f in floors}
+    lrows, lcols, lcosts = list(rows[:flat]), list(cols[:flat]), list(costs[:flat])
+    lift_links = 0
+    for f in floors:
+        for ba, a in lifts[f]:
+            for bb, b in lifts.get(f + 1, []):
+                if ba != bb or a.distance(b) > LIFT_LINK:
+                    continue
+                na, nb = nearest_node(a.centroid.x, a.centroid.y, f, 2.0), nearest_node(b.centroid.x, b.centroid.y, f + 1, 2.0)
+                if na is not None and nb is not None:
+                    lrows.append(np.array([na])); lcols.append(np.array([nb]))
+                    lcosts.append(np.array([math.dist(node_xyf[na][:2], node_xyf[nb][:2]) + LIFT_COST]))
+                    lift_links += 1
+    step_free = coo_matrix((np.concatenate(lcosts), (np.concatenate(lrows), np.concatenate(lcols))),
+                           shape=(count, count)).tocsr()
+
     # starts: the main entrance, then every outside door on floor 0/1
     main_entrance = next(e for b in campus["buildings"] for e in b.get("entrances", []) if e.get("main"))
     starts = [("main", main_entrance)] + [("door", d) for b in campus["buildings"] for d in b.get("doors", [])]
@@ -153,6 +186,30 @@ def main():
         n = nearest_node(*inward, d["floor"])
         if n is not None:
             start_nodes.append((kind, d, n))
+    routes = find_routes(graph, start_nodes, campus, plan, walk, node_xyf, nearest_node)
+    step_free_routes = find_routes(step_free, start_nodes, campus, plan, walk, node_xyf, nearest_node, quiet=True,
+                                   ride_cost=LIFT_COST)
+    # height of each point: its floor in the building it is in (buildings have different floor heights)
+    pieces = [(Polygon(bl["poly"]), set(bl["floors"]), b["floor_height"]) for b in campus["buildings"] for bl in b["blocks"]]
+    for r in [*routes.values(), *step_free_routes.values()]:
+        for p in r["points"]:
+            here = [(g.distance(Point(p[0], p[1])), h) for g, fl, h in pieces if p[2] in fl]
+            p.append(round(p[2] * min(here)[1], 2) if here else round(p[2] * 4.0, 2))
+    campus["routes"] = routes
+    campus["step_free_routes"] = step_free_routes
+    # floors with an accessible toilet ("WC Behinderte(n)" in the plan), per building: {building: [floor, ...]}
+    campus["accessible_wc"] = {b: sorted({sp["f"] for sp in plan["spaces"] if sp["b"] == b and "WC Behindert" in sp["name"]})
+                               for b in sorted({sp["b"] for sp in plan["spaces"]})}
+    CAMPUS.write_text(json.dumps(campus, ensure_ascii=False, indent=1), encoding="utf-8")
+    kinds = [r["from"] for r in routes.values()]
+    print(f"{len(routes)} routes ({kinds.count('main')} from the main entrance, {kinds.count('door')} from another door), "
+          f"{len(stair_links)} stair links; {len(step_free_routes)} step-free routes, {lift_links} lift links; "
+          f"no step-free way to: {', '.join(sorted(set(routes) - set(step_free_routes))) or 'none'}")
+
+
+def find_routes(graph, start_nodes, campus, plan, walk, node_xyf, nearest_node, quiet=False, ride_cost=0.0):
+    """The route to every lecture hall and seminar room in this graph: {room id: {from, start, points, length}}.
+    ride_cost: the extra metres a lift ride costs in the graph; taken off `length`, which stays walking metres."""
     dist, pred = dijkstra(graph, directed=False, indices=[n for _, _, n in start_nodes], return_predecessors=True)
 
     doors_by_room = {}
@@ -183,7 +240,8 @@ def main():
                         if (n := nearest_node(p.x, p.y, s["f"], within=2.0)) is not None:
                             goals.append((n, (p.x, p.y, s["f"])))
             if not goals:
-                print("no way in:", room["id"])
+                if not quiet:
+                    print("no way in:", room["id"])
                 continue
             options = []
             for i, (kind, d, _) in enumerate(start_nodes):
@@ -191,7 +249,8 @@ def main():
                 if math.isfinite(dist[i, n]):
                     options.append((dist[i, n], i, kind, d, n, door))
             if not options:
-                print("unreachable:", room["id"])
+                if not quiet:
+                    print("unreachable:", room["id"])
                 continue
             from_main = [o for o in options if o[2] == "main"]
             best = min(options)
@@ -203,19 +262,10 @@ def main():
                 n = pred[i, n]
             chain.reverse()
             points = [(d["x"], d["z"], d["floor"])] + [tuple(node_xyf[k]) for k in chain] + [door]
+            length -= ride_cost * sum(1 for a, b in zip(points, points[1:]) if a[2] != b[2])
             routes[room["id"]] = {"from": kind, "start": [round(d["x"], 2), round(d["z"], 2), d["floor"]],
                                   "points": simplify(points, walk), "length": round(float(length), 1)}
-    # height of each point: its floor in the building it is in (buildings have different floor heights)
-    pieces = [(Polygon(bl["poly"]), set(bl["floors"]), b["floor_height"]) for b in campus["buildings"] for bl in b["blocks"]]
-    for r in routes.values():
-        for p in r["points"]:
-            here = [(g.distance(Point(p[0], p[1])), h) for g, fl, h in pieces if p[2] in fl]
-            p.append(round(p[2] * min(here)[1], 2) if here else round(p[2] * 4.0, 2))
-    campus["routes"] = routes
-    CAMPUS.write_text(json.dumps(campus, ensure_ascii=False, indent=1), encoding="utf-8")
-    kinds = [r["from"] for r in routes.values()]
-    print(f"{len(routes)} routes ({kinds.count('main')} from the main entrance, {kinds.count('door')} from another door), "
-          f"{len(stair_links)} stair links")
+    return routes
 
 
 def simplify(points, walk):
