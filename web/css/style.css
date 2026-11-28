@@ -811,7 +811,7 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .info-note { padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface-2); color: var(--muted); font-size: 14px; line-height: 1.45; }
 
 /* =====================================================================
-   Roomie trial: type, icons, mascot, assistant dock, map info card, filter
+   Gleb trial: type, icons, mascot, assistant dock, map info card, filter
    ===================================================================== */
 body { font-size: 15px; letter-spacing: -.003em; }
 h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id, .month-head b {
@@ -828,7 +828,7 @@ h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id,
 .note-icon .ic { width: 18px; height: 18px; }
 .legend-lock { width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px; }
 
-/* Monogram tiles: cb. for the site, r. for Roomie the assistant */
+/* Monogram tiles: cb. for the site, g. for Gleb the assistant */
 .brand-tile, .fab-tile {
   display: inline-grid; place-items: center; flex: none; background: var(--accent); color: #fff;
   font: 800 15px/1 var(--font-display); letter-spacing: -.06em; border-radius: var(--radius);
@@ -889,7 +889,7 @@ h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id,
 .rating-box[open] summary::after { content: "–"; }
 .rating-body { margin-top: 8px; display: grid; gap: 4px; }
 
-/* Roomie assistant: a small drop in the corner */
+/* Gleb assistant: a small drop in the corner */
 .ask-dock { position: fixed; right: 20px; bottom: 20px; z-index: 35; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .ask-fab { padding: 0; border: 0; background: none; border-radius: var(--radius-lg); box-shadow: var(--shadow); }
 .fab-tile { width: 46px; height: 46px; font-size: 19px; border-radius: var(--radius-lg); transition: transform .3s var(--spring); }
