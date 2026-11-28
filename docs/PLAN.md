@@ -196,7 +196,8 @@ scrolls sideways like a list (finger, mouse drag, wheel, the arrows or the arrow
 wraps around or jumps). First the room card (300 px wide: Free / Not booked / Booked / On break, people, booked
 until, minutes to the next break reminder). "Booked" means a booking is running now (private or shared); "Not booked"
 means people are in the room but nobody booked it (the backend's `partial` covers both, so the display decides by
-`bookings_now`, never shows "Shared"). Then Book (only while the room isn't booked), Break, Sounds and Selfie (236x338 px each, about 28x40 mm
+`bookings_now`, never shows "Shared"). Then Book (only while the room isn't booked), Break, Sounds, Selfie and
+Exam mode (236x338 px each, about 28x40 mm
 on the 4.3" panel; the third one peeks in at the edge so it's clear the row scrolls). Sounds only works while the room
 is booked: otherwise the card is greyed out ("Only while the room is booked", "Book first"), and a playing sound
 stops and its screen closes when the booking ends. Browsers keep audio paused until the page is touched: any touch
@@ -213,8 +214,13 @@ Selfie: the **board camera** (in Velxio the laptop webcam is that camera, and a 
 preview from `GET /api/display/{room}/camera` (newest board frame, display token, 409 when not live), the photo is the
 same frame; the same camera keeps counting people. `?webcam=1` uses the display device's own webcam instead. Sounds are synthesised
 in the page (Web Audio), no files; the café is murmuring voices, cups and spoons and the coffee machine.
+- **Exam mode:** pick 15-300 minutes, then the time left fills the screen (H:MM:SS, a progress bar, "ends at 16:30";
+  amber in the last 10 minutes, red "Time is up. Please put your pens down." at the end). Kept in the display only
+  (`localStorage`, survives a reload); ending it needs a 1.5 s press. No break reminder during an exam; the fire alarm and SOS still work.
 
 Shown without a button:
+- **Voice commands** ("Okay Gleb, ...", recognised by the backend from the board's microphone, see below): "Listening…"
+  at the top while someone talks, then the answer on a card, said out loud; a selfie shows its QR code.
 - **Break reminder** ("Time for a break": stand up, stretch, drink some water) every 45 minutes while people study in
   the room (people seen or a booking running, not during a break): full screen for 60 s, tap anywhere to close early.
   `?water=<minutes>` changes the interval.
