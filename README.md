@@ -68,8 +68,9 @@ favourites); run it again for fresh data, `--clear` removes it.
   (`step_free_routes`, `gen_routes.py`); the toast says "lift to floor N" and the time includes about a minute per
   ride. Every bookable room has one; a room no lift reaches (V's floor 0: the plan has no lift in V) says so instead
   of drawing stairs. Outside doors are taken as step-free (the plan doesn't say).
-- **Accessibility:** step-free routes (above); a **dyslexia-friendly font** (the **Aa** button next to EN | DE, on
-  phones in the profile menu; on the room display the Aa button in its top bar): the whole site, also the login
+- **Accessibility:** step-free routes (above); a **dyslexia-friendly font** (the **"Aa Dyslexia"** button next to EN | DE, its "Aa"
+  drawn in that font; only "Aa" below 1200 px, on phones in the profile menu; the same button in the room
+  display's top bar): the whole site, also the login
   page, in OpenDyslexic (`web/fonts`, SIL Open Font License), scaled so the layout still fits; the choices are
   remembered in the browser (`web/js/a11y.js`, the display reads the same setting); every room says whether it has
   step-free access (or by lift) and an accessible toilet on its floor (from the plan's "WC Behinderte(n)" rooms);
