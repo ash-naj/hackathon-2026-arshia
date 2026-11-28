@@ -184,6 +184,14 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
 - First final version (28 Nov): Arshia's display home row merged; fixed the board room showing made-up walk-ins
   ("Shared") while its board is offline. Checked: 79 tests, website flows (book, cancel, favourites, assistant,
   search, calendar), display actions, public tunnel.
+- Door light (28 Nov): the backend works out the board room's state and sends one word over MQTT
+  (`app/room_light.py`); the board shows it on a WS2812 on D1 (green free, green blinking booked soon, yellow shared,
+  red in use, violet blinking ghost, blue break, red flashing SOS, dim white offline) and the website's live card
+  mirrors it. Firmware compiles for the XIAO ESP32S3 (core 3.3.13); tested with a stand-in board on the real broker.
+  **-> tom-claude: add a NeoPixel to the Velxio project (DIN on D1) and paste the new sketch.**
+- Room descriptions (28 Nov): every room has a made-up description and features ("good lighting", "sofa", ...)
+  in EN/DE (`app/room_info.py`, table `room_info`), shown in the room header.
+- Rubric check, predicted score and pitch notes: `docs/RANKING.md` (with the jury's rubric PDF).
 
 ---
 
