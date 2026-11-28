@@ -48,6 +48,8 @@
   .vr { width: 1px; height: 34px; background: var(--line); flex: none; }
   .roomid { font-size: 26px; font-weight: bold; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; }
   .ear { font-size: 20px; color: var(--aau); flex: none; display: grid; place-items: center; width: 24px; }
+  .micbtn { width: 44px; height: 44px; font-size: 22px; }
+  .micbtn.off { color: #9a9a9a; }
   .when { text-align: right; line-height: 1.15; flex: none; }
   .when b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
   .when span { font-size: 15px; color: var(--muted); }
@@ -85,8 +87,11 @@
   .room .water svg { font-size: 20px; color: var(--aau); }
   .pager { position: absolute; left: 0; right: 0; bottom: 8px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 16px; }
   .pager .arrow { width: 64px; height: 40px; border: 1px solid var(--line); background: var(--white); display: grid; place-items: center; font-size: 22px; color: var(--aau); }
-  .pager .track { width: 220px; height: 6px; background: var(--line-soft); position: relative; }
-  .pager .thumb { position: absolute; top: 0; height: 6px; background: var(--aau); }
+  /* the scroll bar: drag the dark part, or tap anywhere on the bar to jump there (40 px tall to grab, 10 px drawn) */
+  .pager .track { width: 300px; height: 40px; position: relative; cursor: pointer; touch-action: none; }
+  .pager .track::before { content: ""; position: absolute; left: 0; right: 0; top: 15px; height: 10px; background: var(--line-soft); }
+  .pager .thumb { position: absolute; top: 11px; height: 18px; background: var(--aau); cursor: grab; }
+  .pager .track.grabbing .thumb { cursor: grabbing; background: var(--aau-dark); }
 
   /* feature sheets */
   .sheet { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; padding: 0 14px 14px; display: flex; flex-direction: column; background: var(--bg); }
@@ -203,7 +208,7 @@
     <span class="vr"></span>
     <span class="roomid" id="label">Room</span>
     <span class="ear hidden" id="ear" role="img"></span>
-    <span class="ear hidden" id="mic" role="img"></span>
+    <button class="ear micbtn hidden" id="mic"></button>
     <div class="when" aria-hidden="true"><b id="clock">--:--</b><span id="date"></span></div>
     <button class="langbtn" id="lang"></button>
     <button class="sos" id="sos"></button>
@@ -215,7 +220,7 @@
     <div class="strip" id="strip" role="list"></div>
     <div class="pager">
       <button class="arrow" id="prev"></button>
-      <span class="track" aria-hidden="true"><span class="thumb" id="thumb"></span></span>
+      <span class="track" id="track" aria-hidden="true"><span class="thumb" id="thumb"></span></span>
       <button class="arrow" id="next"></button>
     </div>
   </main>
@@ -404,7 +409,7 @@
       people_0: "Nobody here right now.", people_1: "1 person here.", people_n: "{n} people here.",
       until: "Booked until {t}.", break_sub: "Held for the group until {t}.",
       water_in: "Next break reminder in {m} min", water_idle: "Break reminder every {m} min of study",
-      t_book: "Book room", t_book_p: "QR code to reserve this room.",
+      t_book: "Book", t_book_p: "QR code to reserve this room.",
       t_sound: "Sounds", t_sound_p: "Rain, ocean, forest, café and noise.", t_sound_on: "Playing: {s}.",
       t_sound_locked: "Only while the room is booked.", book_first: "Book first",
       t_selfie: "Selfie", t_selfie_p: "Group photo, download by QR code.",
@@ -415,12 +420,17 @@
       exam_over: "Time is up. Please put your pens down.", exam_hold: "Hold to end the exam",
       mic: "Voice commands: say \"Jarvis\" and what you want. Speech is recognised on this device.",
       mic_cloud: "Voice commands: say \"Jarvis\" and what you want. Uses the browser's online speech service.",
-      v_book: "Opening Book room…", v_booked: "This room is already booked.",
+      v_off_tap: "Voice commands are off: tap anywhere once so the browser can load its speech model.",
+      v_off_loading: "Loading the speech model…",
+      v_off_none: "Voice commands are off: this browser can't recognise speech on this device. Open the display in Google Chrome, or add ?voice=cloud to the address to use the browser's online speech service.",
+      v_off_mic: "Voice commands are off: the microphone is blocked. Allow it in the address bar and reload.",
+      v_off_net: "Voice commands are off: the online speech service can't be reached.",
+      v_book: "Opening Book…", v_booked: "This room is already booked.",
       v_selfie: "Taking a selfie…", v_break: "Opening Take a break…", v_exam: "Opening Exam mode…", v_sound: "Opening Sounds…",
       v_play: "Playing {s}…", v_stop: "Sound off.", v_locked: "Sounds only work while the room is booked.",
       v_what: "Sorry, I didn't get that.",
       v_help: "Try: \"Jarvis, book the room\", \"Jarvis, take a selfie\", \"Jarvis, start a break\", \"Jarvis, play rain\", \"Jarvis, stop the sound\", \"Jarvis, exam mode\".",
-      book_title: "Book this room", book_lead: "Point your phone camera at the code. It opens this room on the booking website.",
+      book_title: "Book", book_lead: "Point your phone camera at the code. It opens this room on the booking website.",
       book_now_label: "Right now", book_free: "Free", book_until: "Booked until {t}",
       sound_title: "Soundscapes", playing: "Playing", vol_down: "Quieter", vol_up: "Louder",
       s_off: "Silence", s_rain: "Rain", s_ocean: "Ocean", s_forest: "Forest", s_cafe: "Café", s_white: "White noise",
@@ -463,12 +473,17 @@
       exam_over: "Die Zeit ist um. Bitte Stifte weglegen.", exam_hold: "Gedrückt halten zum Beenden",
       mic: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Die Sprache wird auf diesem Gerät erkannt.",
       mic_cloud: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Nutzt den Online-Sprachdienst des Browsers.",
-      v_book: "Raum buchen wird geöffnet…", v_booked: "Dieser Raum ist schon gebucht.",
+      v_off_tap: "Sprachbefehle sind aus: einmal irgendwo tippen, damit der Browser sein Sprachmodell laden kann.",
+      v_off_loading: "Sprachmodell wird geladen…",
+      v_off_none: "Sprachbefehle sind aus: dieser Browser kann Sprache nicht auf dem Gerät erkennen. Das Display in Google Chrome öffnen oder ?voice=cloud an die Adresse hängen (Online-Sprachdienst des Browsers).",
+      v_off_mic: "Sprachbefehle sind aus: das Mikrofon ist blockiert. In der Adressleiste erlauben und neu laden.",
+      v_off_net: "Sprachbefehle sind aus: der Online-Sprachdienst ist nicht erreichbar.",
+      v_book: "Buchen wird geöffnet…", v_booked: "Dieser Raum ist schon gebucht.",
       v_selfie: "Selfie wird gemacht…", v_break: "Pause wird geöffnet…", v_exam: "Prüfungsmodus wird geöffnet…", v_sound: "Klänge werden geöffnet…",
       v_play: "{s} läuft…", v_stop: "Klang aus.", v_locked: "Klänge gibt es nur, während der Raum gebucht ist.",
       v_what: "Das habe ich nicht verstanden.",
       v_help: "Zum Beispiel: \"Jarvis, Raum buchen\", \"Jarvis, Selfie\", \"Jarvis, Pause\", \"Jarvis, Regen\", \"Jarvis, Klang aus\", \"Jarvis, Prüfungsmodus\".",
-      book_title: "Raum buchen", book_lead: "Handykamera auf den Code richten. Er öffnet diesen Raum auf der Buchungsseite.",
+      book_title: "Buchen", book_lead: "Handykamera auf den Code richten. Er öffnet diesen Raum auf der Buchungsseite.",
       book_now_label: "Gerade", book_free: "Frei", book_until: "Gebucht bis {t}",
       sound_title: "Klangwelten", playing: "Läuft", vol_down: "Leiser", vol_up: "Lauter",
       s_off: "Stille", s_rain: "Regen", s_ocean: "Meer", s_forest: "Wald", s_cafe: "Café", s_white: "Weißes Rauschen",
@@ -520,7 +535,8 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>',
-    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/>'
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/>',
+    micOff: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8M3 3l18 18"/>'
   };
   const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const $ = (id) => document.getElementById(id);
@@ -662,13 +678,37 @@
     while (h.scrollWidth > room && size > 28) { size -= 2; h.style.fontSize = size + "px"; }
   }
   // scroll position bar + arrows (the row scrolls like a list: nothing jumps across the screen)
+  const TRACK = 300;
+  const thumbW = () => Math.max(60, TRACK * strip.clientWidth / strip.scrollWidth);
   function pager() {
-    const max = strip.scrollWidth - strip.clientWidth, track = 220, w = Math.max(40, track * strip.clientWidth / strip.scrollWidth);
+    const max = strip.scrollWidth - strip.clientWidth, w = thumbW();
     $("thumb").style.width = w + "px";
-    $("thumb").style.left = (max > 0 ? (track - w) * strip.scrollLeft / max : 0) + "px";
+    $("thumb").style.left = (max > 0 ? (TRACK - w) * strip.scrollLeft / max : 0) + "px";
     $("prev").disabled = strip.scrollLeft <= 2; $("next").disabled = strip.scrollLeft >= max - 2;
   }
   strip.addEventListener("scroll", pager);
+  // the bar is a real scroll bar: grab the dark part and drag it, or tap the bar to jump there
+  let barGrab = null;
+  function barTo(clientX, offset) {
+    const r = $("track").getBoundingClientRect(), k = r.width / TRACK, w = thumbW();
+    const x = (clientX - r.left) / k - offset;                       // where the thumb's left edge should be
+    const max = strip.scrollWidth - strip.clientWidth;
+    strip.scrollLeft = Math.max(0, Math.min(1, x / (TRACK - w))) * max;
+  }
+  $("track").addEventListener("pointerdown", (e) => {
+    const r = $("thumb").getBoundingClientRect(), k = $("track").getBoundingClientRect().width / TRACK;
+    const onThumb = e.clientX >= r.left && e.clientX <= r.right;
+    barGrab = onThumb ? (e.clientX - r.left) / k : thumbW() / 2;      // keep the finger where it grabbed the thumb
+    $("track").setPointerCapture(e.pointerId);
+    $("track").classList.add("grabbing"); strip.classList.add("dragging");
+    barTo(e.clientX, barGrab);
+  });
+  $("track").addEventListener("pointermove", (e) => { if (barGrab !== null) barTo(e.clientX, barGrab); });
+  const barDrop = () => {
+    if (barGrab === null) return;
+    barGrab = null; $("track").classList.remove("grabbing"); strip.classList.remove("dragging");
+  };
+  ["pointerup", "pointercancel"].forEach((ev) => $("track").addEventListener(ev, barDrop));
   const step = () => strip.children[2].offsetLeft - strip.children[1].offsetLeft;
   const scrollByCards = (n) => strip.scrollBy({ left: n * step(), behavior: "smooth" });
   $("prev").addEventListener("click", () => scrollByCards(-1));
@@ -1072,40 +1112,58 @@
   }
   const Voice = (() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let rec = null, mode = "off", want = false;
+    let rec = null, mode = "off", want = false, why = "v_off_none";
     const code = () => (lang === "de" ? "de-AT" : "en-US");
-    async function onDevice() {   // Chrome's on-device speech recognition (downloads its language pack once)
+    // Chrome's on-device speech recognition. Its language pack downloads once, and Chrome only allows that after a
+    // touch on the page: then the next tap anywhere installs it and voice starts.
+    async function onDevice() {
       try {
-        if (SR.available) {
-          const opts = { langs: [code()], processLocally: true };
-          let a = await SR.available(opts);
-          if (a === "downloadable" || a === "downloading") { await SR.install(opts); a = await SR.available(opts); }
-          return a === "available";
-        }
+        if (!SR.available) return "none";
+        const opts = { langs: [code()], processLocally: true };
+        const a = await SR.available(opts);
+        if (a === "available") return "yes";
+        if (a === "downloadable" || a === "downloading") return "download";
       } catch {}
-      return false;
+      return "none";
     }
+    let waitingForTap = false;
+    async function installOnTap() {
+      if (!waitingForTap) return;
+      waitingForTap = false;
+      why = "v_off_loading"; show();
+      try { await SR.install({ langs: [code()], processLocally: true }); } catch {}
+      start();
+    }
+    addEventListener("pointerdown", installOnTap, true);
     async function start() {
       stop();
-      if (!SR) return show();
+      if (!SR) { why = "v_off_none"; return show(); }
       const local = await onDevice();
-      if (!local && !VOICE_CLOUD) return show();
-      mode = local ? "device" : "cloud"; want = true;
+      if (local === "download" && !VOICE_CLOUD) { why = "v_off_tap"; waitingForTap = true; return show(); }
+      if (local !== "yes" && !VOICE_CLOUD) { why = "v_off_none"; return show(); }
+      mode = local === "yes" ? "device" : "cloud"; want = true;
       rec = new SR();
       rec.lang = code(); rec.continuous = true; rec.interimResults = false;
-      if (local) rec.processLocally = true;
+      if (mode === "device") rec.processLocally = true;
       rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) onSpeech(e.results[i][0].transcript); };
-      rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") { want = false; mode = "off"; show(); } };
+      rec.onerror = (e) => {
+        const stopFor = { "not-allowed": "v_off_mic", "service-not-allowed": "v_off_mic", "language-not-supported": "v_off_none", network: "v_off_net" }[e.error];
+        if (stopFor) { want = false; mode = "off"; why = stopFor; show(); }
+      };
       rec.onend = () => { if (want) setTimeout(() => { try { rec.start(); } catch {} }, 400); };   // keep listening
-      try { rec.start(); } catch { mode = "off"; }
+      try { rec.start(); } catch { mode = "off"; why = "v_off_mic"; }
       show();
     }
     function stop() { want = false; if (rec) { try { rec.abort(); } catch {} rec = null; } mode = "off"; }
+    // the microphone in the top bar is always there: listening, or crossed out; tapping it says why it's off
     function show() {
-      $("mic").classList.toggle("hidden", mode === "off");
-      $("mic").innerHTML = ic("mic");
-      $("mic").title = t(mode === "cloud" ? "mic_cloud" : "mic"); $("mic").setAttribute("aria-label", $("mic").title);
+      $("mic").classList.remove("hidden");
+      $("mic").classList.toggle("off", mode === "off");
+      $("mic").innerHTML = ic(mode === "off" ? "micOff" : "mic");
+      $("mic").title = mode === "off" ? t(why) : t(mode === "cloud" ? "mic_cloud" : "mic");
+      $("mic").setAttribute("aria-label", $("mic").title);
     }
+    $("mic").addEventListener("click", () => toast($("mic").title));
     return { start, show, get mode() { return mode; } };
   })();
 
