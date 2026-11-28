@@ -426,7 +426,7 @@
       v_off_mic: "Voice commands are off: the microphone is blocked. Allow it in the address bar and reload.",
       v_off_net: "Voice commands are off: the online speech service can't be reached.",
       v_book: "Opening Book…", v_booked: "This room is already booked.",
-      v_selfie: "Taking a selfie…", v_break: "Opening Take a break…", v_exam: "Opening Exam mode…", v_sound: "Opening Sounds…",
+      v_selfie: "Taking a selfie…", v_break: "Opening Break…", v_exam: "Opening Exam mode…", v_sound: "Opening Sounds…",
       v_play: "Playing {s}…", v_stop: "Sound off.", v_locked: "Sounds only work while the room is booked.",
       v_what: "Sorry, I didn't get that.",
       v_help: "Try: \"Jarvis, book the room\", \"Jarvis, take a selfie\", \"Jarvis, start a break\", \"Jarvis, play rain\", \"Jarvis, stop the sound\", \"Jarvis, exam mode\".",
@@ -467,7 +467,7 @@
       t_sound_locked: "Nur während der Raum gebucht ist.", book_first: "Erst buchen",
       t_selfie: "Selfie", t_selfie_p: "Gruppenfoto per QR-Code laden.",
       t_break: "Pause", t_break_p: "Kurz raus, Raum behalten.", t_break_on: "Noch {m} Min.",
-      t_exam: "Prüfungsmodus", t_exam_p: "Großer Timer mit der restlichen Zeit.", t_exam_on: "Läuft: noch {m} Min.",
+      t_exam: "Prüfung", t_exam_p: "Großer Timer mit der restlichen Zeit.", t_exam_on: "Läuft: noch {m} Min.",
       exam_title: "Prüfungsmodus", exam_lead: "Die Studierenden sehen die restliche Zeit in großen Zahlen. Beenden geht nur mit langem Drücken, damit es niemand versehentlich beendet.",
       exam_start: "Prüfung starten", exam_ends: "Endet um {t}", exam_label: "Prüfung · endet um {t}", exam_left: "Restzeit",
       exam_over: "Die Zeit ist um. Bitte Stifte weglegen.", exam_hold: "Gedrückt halten zum Beenden",
@@ -489,11 +489,11 @@
       s_off: "Stille", s_rain: "Regen", s_ocean: "Meer", s_forest: "Wald", s_cafe: "Café", s_white: "Weißes Rauschen",
       s_pink: "Rosa Rauschen", s_brown: "Braunes Rauschen",
       selfie_title: "Gruppen-Selfie", selfie_lead: "Alle ins Bild! Das Foto wird drei Sekunden nach dem Drücken gemacht.",
-      shoot: "Foto machen", retake: "Nochmal", selfie_exp: "Zum Laden scannen. Gelöscht um {t}.",
+      shoot: "Foto machen", retake: "Nochmal", selfie_exp: "Zum Herunterladen scannen. Gelöscht um {t}.",
       cam_none: "Keine Webcam gefunden. Die Raumkamera macht das Foto.", cam_starting: "Kamera startet…",
       selfie_fail: "Foto nicht möglich: {e}",
-      break_title: "Pause machen", break_lead: "Der Raum bleibt deiner, während alle kurz rausgehen. Er wird nicht als leer freigegeben.",
-      minutes_label: "Minuten", start_break: "Pause starten", break_held: "Der Raum ist für dich reserviert", back_by: "Zurück bis {t}",
+      break_title: "Pause machen", break_lead: "Der Raum bleibt für euch reserviert, während alle kurz rausgehen. Er wird nicht als leer freigegeben.",
+      minutes_label: "Minuten", start_break: "Pause starten", break_held: "Der Raum ist für euch reserviert", back_by: "Zurück bis {t}",
       more5: "+5 Min.", im_back: "Bin zurück", minus: "Fünf Minuten weniger", plus: "Fünf Minuten mehr",
       remind_title: "Zeit für eine Pause", remind_text: "Ihr lernt seit {m} Minuten. Aufstehen, strecken und etwas Wasser trinken.",
       ear: "Achtet auf Feueralarm. Der Ton bleibt auf diesem Gerät.",
@@ -666,7 +666,18 @@
       el.setAttribute("aria-label", it.id === "room" ? `${t("state_label")}: ${el.querySelector("h2").textContent}` : t("t_" + it.id));
     });
     fitRoomTitle();
+    fitCardTitles();
     pager();
+  }
+  // a button's title that doesn't fit (a long German word) shrinks just enough, never below 22 px; a word still too
+  // long then breaks onto the next line instead of being cut off
+  function fitCardTitles() {
+    strip.querySelectorAll(".item:not(.room) h2").forEach((h) => {
+      let size = 32;
+      h.style.fontSize = ""; h.style.overflowWrap = "";
+      while (h.scrollWidth > h.clientWidth && size > 22) { size -= 2; h.style.fontSize = size + "px"; }
+      if (h.scrollWidth > h.clientWidth) h.style.overflowWrap = "anywhere";
+    });
   }
   // the room's status word on one line: largest size that fits ("Not booked", "Nicht gebucht" are long)
   function fitRoomTitle() {
