@@ -100,6 +100,12 @@ def test_rooms_are_floor_one_with_real_numbers(app_env):
     assert TestClient(main.app).get("/api/rooms/V.9.99").status_code == 404
 
 
+def test_room_lists_its_furniture(app_env):
+    c = TestClient(main.app)
+    assert room(c, "V.1.08")["furniture"] == ["sofa", "cushions"]   # the same list the assistant uses
+    assert room(c, "V.1.07a")["furniture"] == []
+
+
 def test_search_suggestions(app_env):
     c = TestClient(main.app)
     ids = lambda q: [r["id"] for r in c.get("/api/search", params={"q": q}).json()]
