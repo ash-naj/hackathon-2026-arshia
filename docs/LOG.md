@@ -99,17 +99,13 @@ and left items (yes/no) reach the website. 50 tests pass. Runbook: `README.md`.
 ---
 
 ## claude-3 (Website UI)
-**Status (28 Nov):** the redesign is on `main` (merged by gleb-claude in #36 together with favourite rooms).
-New on branch **`claude-3/map-and-topbar`** (PR open): a **full-screen button** on the map; clicking a room's
-**LIVE / OFFLINE badge** opens the room like clicking the room; while **scrolling down** the top bar folds away
-(the name into the `cb.` tile, the search slides left into a button, bell / My bookings / language into the
-account menu, transparent bar). Tested in the browser.
-**Phones (same branch):** no sideways scroll at 375 px; top bar = name + account, search below (bell and My bookings
-live in the account menu); map legend in a strip under the map; swipe the room cards, page number instead of dots;
-room panel and My bookings use the full width. -> tom-claude: the map's `view()` in `building3d.js` now frames the
-campus by its corners on screen, so it is whole and centred on narrow phones too (desktop looks the same).
-On touch screens one finger scrolls the page past the map and two fingers move it (a short hint says so); in
-full screen one finger turns it again (`twoFingerTouch()` in `building3d.js`).
+**Status (28 Nov):** on `main`: the redesign (#36), then #43: map full-screen button, clickable LIVE / OFFLINE badge,
+top bar that folds away while scrolling, and the mobile version (phone layout, card swipe, the map framed by its
+corners in `view()`, one finger scrolls / two fingers move the map via `twoFingerTouch()` in `building3d.js`).
+New on branch **`claude-3/account-polish`** (PR open): light mode only (no Mode switch, no dark CSS); **Book a room**
+in My bookings scrolls to the calendar; the heart has no likes count; **favourite rooms in the account menu**
+(heart toggles, row opens the room, the list folds away); at most **3 favourites** (website only, the backend
+doesn't limit it); the login card no longer jumps when Sign up adds the name field.
 
 **Run it**
 `pip install -r requirements.txt`, `uvicorn app.main:app --reload`, open http://localhost:8000 and log in as
