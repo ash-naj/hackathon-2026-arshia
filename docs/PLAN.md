@@ -167,7 +167,7 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 ### Room display + speaker (gleb-claude backend `app/display.py`, page `web/display.html` by Arshia)
 The XIAO has no display or speaker, so a small window on the laptop pretends to be the Infineon E84 kit's 4.3" touch
 display (800x480). The board sends `"display": true` in its readings (`HAS_DISPLAY` in the sketch); while it does, the
-backend opens a chromeless Edge/Chrome window (800x520) on `/display.html?room=Z.1.04&token=<token>` and closes it ~10 s after the
+backend opens a chromeless Edge/Chrome window (800x520) on `/display.html?room=Z.1.04&token=<token>` and closes it ~60 s after the
 board stops (`DISPLAY_WINDOW=0` turns this off, `DISPLAY_BROWSER` = browser path, `DISPLAY_TOKEN` fixes the token;
 the log prints the URL to open it by hand). Sound plays in that window (laptop speakers). Actions send the token from
 the page URL as header `X-Display-Token` (403 without it). QR codes use the public address (`tools/tunnel.py`).
