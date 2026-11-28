@@ -90,6 +90,21 @@ and left items (yes/no) reach the website. 50 tests pass. Runbook: `README.md`.
 
 - Gleb (28 Nov): v1.1 = main + #43 (map full screen, top bar, mobile) + #46 (display sounds only while booked) + #47 (page
   addresses, many devices); only graphify files conflicted; 79 tests pass, site and display checked live.
+- Gleb (28 Nov): voice commands "Okay Gleb, ..." (book the room at a time, play a sound, selfie, timer = break):
+  sketch streams speech encrypted over MQTT, `app/voice.py` with Whisper small.en (GPU 0.2-0.3 s, CPU ~3 s), break
+  logic moved to `booking.start_break/end_break`. Tested: 102 tests; Windows TTS audio sent over the real broker for
+  every command. -> Arshia: `voice` in `/api/display/{room}` (PLAN, "Voice commands") for "Heard: ..." on the display.
+  Live in Velxio: its mic delivers only ~25% of the sound (Whisper even "heard" the prompt in the silence: fixed with
+  VAD + hotword only), so the laptop microphone stands in while the board runs (`SEND_SPEECH 0` in the sketch keeps
+  frames at ~0.4 s). Voice selfie through the speakers -> laptop mic -> board camera worked.
+- Gleb (28 Nov): display on another device: the window opens on the tunnel address, its link is logged and saved in
+  `display_url.txt`, the token is kept in `display_token.txt` (both gitignored), so a copied link survives restarts.
+- Gleb (28 Nov): Gleb answers: the display shows "Listening…" and a "Gleb heard" card and says the answer out loud
+  (`web/display.html`, small addition to Arshia's page); mic muted while it talks; "reserve" = book.
+- Gleb (28 Nov): display window reopens on every board (re)start (a gap of 30 s in the readings), also after it was
+  closed by hand; the launcher loop survives errors.
+- Gleb (28 Nov): the board is the voice trigger: `"speech": true` in its readings gates the laptop microphone;
+  "Okay Gleb" must start the sentence; "set a break for N minutes".
 
 ---
 

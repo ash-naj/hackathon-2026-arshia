@@ -167,7 +167,7 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 ### Room display + speaker (gleb-claude backend `app/display.py`, page `web/display.html` by Arshia)
 The XIAO has no display or speaker, so a small window on the laptop pretends to be the Infineon E84 kit's 4.3" touch
 display (800x480). The board sends `"display": true` in its readings (`HAS_DISPLAY` in the sketch); while it does, the
-backend opens a chromeless Edge/Chrome window (800x520) on `/display.html?room=Z.1.04&token=<token>` and closes it ~10 s after the
+backend opens a chromeless Edge/Chrome window (800x520) on `/display.html?room=Z.1.04&token=<token>` and closes it ~60 s after the
 board stops (`DISPLAY_WINDOW=0` turns this off, `DISPLAY_BROWSER` = browser path, `DISPLAY_TOKEN` fixes the token;
 the log prints the URL to open it by hand). Sound plays in that window (laptop speakers). Actions send the token from
 the page URL as header `X-Display-Token` (403 without it). QR codes use the public address (`tools/tunnel.py`).
@@ -211,18 +211,11 @@ Selfie: this computer's webcam (preview mirrored, photo not), else the board cam
 in the page (Web Audio), no files; the café is murmuring voices, cups and spoons and the coffee machine.
 - **Exam mode:** pick 15-300 minutes, then the time left fills the screen (H:MM:SS, a progress bar, "ends at 16:30";
   amber in the last 10 minutes, red "Time is up. Please put your pens down." at the end). Kept in the display only
-  (`localStorage`, survives a reload); ending it needs a 1.5 s press. No break reminder and no voice commands during
-  an exam; the fire alarm and SOS still work.
+  (`localStorage`, survives a reload); ending it needs a 1.5 s press. No break reminder during an exam; the fire alarm and SOS still work.
 
 Shown without a button:
-- **Voice commands ("Jarvis, ..."):** "book the room", "take a selfie", "start a break", "play rain / ocean /
-  forest / café / white / pink / brown noise", "stop the sound", "exam mode" (German too: "Raum buchen", "Selfie",
-  "Pause", "Regen", "Klang aus", "Prüfungsmodus"). A command shows a popup like the fire alarm, closes the open screen
-  and then does it (the selfie starts its 3-2-1 by itself); anything else shows the list of commands. In the end product the board recognises the commands itself
-  (keyword spotting on its NPU); in this preview the browser does it **on this device** (Chrome's on-device speech
-  recognition, which downloads its language pack once). Without it voice commands stay off, unless `?voice=cloud`
-  allows the browser's online speech service (audio then leaves the computer). A small microphone in the top bar
-  shows when it listens.
+- **Voice commands** ("Okay Gleb, ...", recognised by the backend from the board's microphone, see below): "Listening…"
+  at the top while someone talks, then the answer on a card, said out loud; a selfie shows its QR code.
 - **Break reminder** ("Time for a break": stand up, stretch, drink some water) every 45 minutes while people study in
   the room (people seen or a booking running, not during a break): full screen for 60 s, tap anywhere to close early.
   `?water=<minutes>` changes the interval.
@@ -234,6 +227,36 @@ Shown without a button:
   (`--use-fake-ui-for-media-stream` in `app/display.py`; it's its own browser profile on this page only). On a real
   board the same check is a Goertzel filter at ~3.1 kHz on the PDM microphone.
 - Demo: `?demo=1` then key **W** = break reminder, **F** = fire alarm for 15 s.
+
+#### Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)
+The board's microphone is read all the time; speech (clearly louder than the room's background, 0.5 s before until
+0.8 s of quiet, max 8 s) goes encrypted with the frame key to `aau-hack26/rooms/<room>/audio` (16-byte counter
+block + AES-128-CTR of [flag byte, 1 = last piece] + 16 kHz 16-bit mono PCM, 0.5 s per message; no frames while
+speech is sent). The backend turns it into text with **Whisper small.en** (faster-whisper; NVIDIA GPU ~0.3 s per
+command, CPU ~3 s) and only acts on sentences that start with "Okay Gleb"; nothing is stored.
+**In Velxio** the simulated microphone loses ~75% of the sound (holes of zeros) and the mic task slows the board
+(frames ~3 s instead of ~0.5 s), so the sketch has `SEND_SPEECH 0` and, while the board is online, the backend
+listens to the **laptop's microphone** instead (same speech rules, `VOICE_MIC=board` turns that off for a real board
+with `SEND_SPEECH 1`). **The board is the trigger:** its readings say `"speech": true` while its microphone hears
+someone talking (louder than the room's background), and a laptop recording goes to Whisper only if the board heard
+speech meanwhile (waits up to 3 s for the board's late reading). The sentence must **start** with "Okay Gleb".
+Commands:
+
+| Say "Okay Gleb, ..." | Does |
+|---|---|
+| book the room at 3 pm / at 14:30 / now | books this room for 1 hour, 1 person, from that time (half hours; "now" = this half hour), account "Voice booking"; no time → asks for one |
+| play rain / ocean / forest / cafe / white / pink / brown (noise) | soundscape, only while the room is booked (as on the display); "stop the sound" |
+| take a selfie | selfie from the board camera, with QR code |
+| set a break for 10 minutes ("timer" works too) | take a break (5-30 min) while the room is booked; no minutes → asks; "end the break" ends it |
+
+`GET /api/display/{room}` → `voice: {listening, last}`. `listening`: speech is arriving right now (show a mic).
+`last` (for 60 s after the command, null otherwise): `{id, at, text, action, ok, message}` + per action
+`booking_id` / `sound` / `selfie_url, qr_svg, expires_at` / `break_until`. `action` is `book`, `sound`, `selfie`,
+`break`, `break_end`, `unknown` or `wake` (a lone "Okay Gleb": "Yes? Say the command", the next sentence within 8 s
+is the command; several "Okay Gleb, ..." in one breath each run); `ok: false` means `message` says what's wrong ("Say a time: ...").
+The page (done, Gleb): "Listening…" while `listening`; when `last.id` changes a card "Gleb heard" shows `text` and
+`message` (8 s, a selfie's `qr_svg` for 60 s) and the display **says** `message` (speech synthesis, English). Answers
+never contain the wake words, and the laptop microphone is muted while the display talks, so Gleb never answers himself.
 
 ### Frontend flow (claude-3 / Martha; every call above is live on `uvicorn app.main:app`)
 1. **Login page:** `POST /api/login` or `POST /api/register`, then the main page. On load, `GET /api/me`; 401 →

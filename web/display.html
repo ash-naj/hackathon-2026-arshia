@@ -12,10 +12,9 @@
   Shown without a button: a break-and-water reminder every 45 minutes of study, and a fire-alarm alert for deaf
   students when the microphone hears a smoke alarm's beeps (~3 kHz, three in a row). Sound is analysed in the page and
   never recorded or sent.
-  Also: exam mode (a big timer) and voice commands ("Jarvis, ...").
-  URL options: room, token, water=<minutes> (default 45), voice=cloud (allow the
-  browser's online speech service when on-device recognition is missing), demo=1 (keys W = break reminder, F = fire
-  alarm test).
+  Also: exam mode (a big timer). Voice commands ("Okay Gleb, ...", heard by the backend, app/voice.py): "Listening..."
+  while someone talks, then the answer on a card and said out loud (speech synthesis); a selfie shows its QR code.
+  URL options: room, token, water=<minutes> (default 45), demo=1 (keys W = break reminder, F = fire alarm test).
   API: docs/PLAN.md, "Room display".
 -->
 <style>
@@ -48,8 +47,6 @@
   .vr { width: 1px; height: 34px; background: var(--line); flex: none; }
   .roomid { font-size: 26px; font-weight: bold; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; }
   .ear { font-size: 20px; color: var(--aau); flex: none; display: grid; place-items: center; width: 24px; }
-  .micbtn { width: 44px; height: 44px; font-size: 22px; }
-  .micbtn.off { color: #9a9a9a; }
   .when { text-align: right; line-height: 1.15; flex: none; }
   .when b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
   .when span { font-size: 15px; color: var(--muted); }
@@ -160,15 +157,11 @@
   .hold .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--head-bg); }
   .hold .txt { position: relative; }
 
-  /* voice command popup ("Jarvis, ...") */
-  .voice { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; background: var(--aau); color: #fff; z-index: 9;
-           display: flex; align-items: center; gap: 34px; padding: 0 56px; }
-  .voice .ic { font-size: 120px; flex: none; color: #d7e8f1; }
-  .voice .ic svg { stroke-width: 1.5; }
-  .voice .label { color: #e7f2f8; }
-  .voice .heard { font-size: 22px; margin: 8px 0 10px; color: #e7f2f8; }
-  .voice h2 { font-size: 44px; line-height: 1.05; margin: 0; }
-  .voice .help { font-size: 18px; line-height: 1.45; margin: 12px 0 0; max-width: 500px; }
+  /* voice command answer ("Okay Gleb, ...") and the "Listening..." pill while someone talks */
+  .mcard.voice { border-top-color: var(--aau); }
+  .mcard.voice .kicker { color: var(--aau); }
+  .listen { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--aau); color: #fff;
+            padding: 8px 18px; font-size: 17px; font-weight: bold; z-index: 11; }
 
   /* break reminder (no button: shows by itself, tap anywhere or wait to close) */
   .remind { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; background: var(--aau-dark); color: #fff; z-index: 8;
@@ -208,7 +201,6 @@
     <span class="vr"></span>
     <span class="roomid" id="label">Room</span>
     <span class="ear hidden" id="ear" role="img"></span>
-    <button class="ear micbtn hidden" id="mic"></button>
     <div class="when" aria-hidden="true"><b id="clock">--:--</b><span id="date"></span></div>
     <button class="langbtn" id="lang"></button>
     <button class="sos" id="sos"></button>
@@ -336,17 +328,6 @@
     <button class="hold" id="examEnd"><span class="fill" id="examEndFill"></span><span class="txt" id="examEndTxt"></span></button>
   </div>
 
-  <!-- voice command (shows by itself when someone says "Jarvis, ...") -->
-  <div class="voice hidden" id="voice" role="alert">
-    <div class="ic" id="voiceIcon"></div>
-    <div>
-      <span class="label" id="voiceKicker">Jarvis</span>
-      <p class="heard" id="voiceHeard"></p>
-      <h2 id="voiceAction"></h2>
-      <p class="help hidden" id="voiceHelp"></p>
-    </div>
-  </div>
-
   <!-- break reminder (shows by itself) -->
   <div class="remind hidden" id="remind" role="status" aria-live="polite">
     <div class="ic" id="remindIcon"></div>
@@ -383,6 +364,16 @@
     </div>
   </div>
   <div class="banner hidden" id="sosBanner" role="alert"></div>
+  <div class="listen pulse hidden" id="listen" role="status"></div>
+  <div class="modal hidden" id="voice" role="dialog" aria-modal="true" aria-labelledby="voiceText">
+    <div class="mcard voice">
+      <span class="label kicker" id="voiceKicker"></span>
+      <h2 id="voiceText"></h2>
+      <p class="lead" id="voiceMsg" aria-live="polite"></p>
+      <div class="qr hidden" style="width:170px;height:170px;padding:8px;align-self:center" id="voiceQr"></div>
+      <div class="row"><button class="btn blue" style="height:56px" id="voiceOk" data-t="done"></button></div>
+    </div>
+  </div>
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 </div>
@@ -418,18 +409,7 @@
       exam_title: "Exam mode", exam_lead: "Students see the time left in large numbers. Ending the exam needs a long press, so nobody ends it by accident.",
       exam_start: "Start the exam", exam_ends: "Ends at {t}", exam_label: "Exam · ends at {t}", exam_left: "Time left",
       exam_over: "Time is up. Please put your pens down.", exam_hold: "Hold to end the exam",
-      mic: "Voice commands: say \"Jarvis\" and what you want. Speech is recognised on this device.",
-      mic_cloud: "Voice commands: say \"Jarvis\" and what you want. Uses the browser's online speech service.",
-      v_off_tap: "Voice commands are off: tap anywhere once so the browser can load its speech model.",
-      v_off_loading: "Loading the speech model…",
-      v_off_none: "Voice commands are off: this browser can't recognise speech on this device. Open the display in Google Chrome, or add ?voice=cloud to the address to use the browser's online speech service.",
-      v_off_mic: "Voice commands are off: the microphone is blocked. Allow it in the address bar and reload.",
-      v_off_net: "Voice commands are off: the online speech service can't be reached.",
-      v_book: "Opening Book…", v_booked: "This room is already booked.",
-      v_selfie: "Taking a selfie…", v_break: "Opening Break…", v_exam: "Opening Exam mode…", v_sound: "Opening Sounds…",
-      v_play: "Playing {s}…", v_stop: "Sound off.", v_locked: "Sounds only work while the room is booked.",
-      v_what: "Sorry, I didn't get that.",
-      v_help: "Try: \"Jarvis, book the room\", \"Jarvis, take a selfie\", \"Jarvis, start a break\", \"Jarvis, play rain\", \"Jarvis, stop the sound\", \"Jarvis, exam mode\".",
+      voice_kicker: "Gleb heard", listening: "Listening…",
       book_title: "Book", book_lead: "Point your phone camera at the code. It opens this room on the booking website.",
       book_now_label: "Right now", book_free: "Free", book_until: "Booked until {t}",
       sound_title: "Soundscapes", playing: "Playing", vol_down: "Quieter", vol_up: "Louder",
@@ -471,18 +451,7 @@
       exam_title: "Prüfungsmodus", exam_lead: "Die Studierenden sehen die restliche Zeit in großen Zahlen. Beenden geht nur mit langem Drücken, damit es niemand versehentlich beendet.",
       exam_start: "Prüfung starten", exam_ends: "Endet um {t}", exam_label: "Prüfung · endet um {t}", exam_left: "Restzeit",
       exam_over: "Die Zeit ist um. Bitte Stifte weglegen.", exam_hold: "Gedrückt halten zum Beenden",
-      mic: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Die Sprache wird auf diesem Gerät erkannt.",
-      mic_cloud: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Nutzt den Online-Sprachdienst des Browsers.",
-      v_off_tap: "Sprachbefehle sind aus: einmal irgendwo tippen, damit der Browser sein Sprachmodell laden kann.",
-      v_off_loading: "Sprachmodell wird geladen…",
-      v_off_none: "Sprachbefehle sind aus: dieser Browser kann Sprache nicht auf dem Gerät erkennen. Das Display in Google Chrome öffnen oder ?voice=cloud an die Adresse hängen (Online-Sprachdienst des Browsers).",
-      v_off_mic: "Sprachbefehle sind aus: das Mikrofon ist blockiert. In der Adressleiste erlauben und neu laden.",
-      v_off_net: "Sprachbefehle sind aus: der Online-Sprachdienst ist nicht erreichbar.",
-      v_book: "Buchen wird geöffnet…", v_booked: "Dieser Raum ist schon gebucht.",
-      v_selfie: "Selfie wird gemacht…", v_break: "Pause wird geöffnet…", v_exam: "Prüfungsmodus wird geöffnet…", v_sound: "Klänge werden geöffnet…",
-      v_play: "{s} läuft…", v_stop: "Klang aus.", v_locked: "Klänge gibt es nur, während der Raum gebucht ist.",
-      v_what: "Das habe ich nicht verstanden.",
-      v_help: "Zum Beispiel: \"Jarvis, Raum buchen\", \"Jarvis, Selfie\", \"Jarvis, Pause\", \"Jarvis, Regen\", \"Jarvis, Klang aus\", \"Jarvis, Prüfungsmodus\".",
+      voice_kicker: "Gleb hat gehört", listening: "Hört zu…",
       book_title: "Buchen", book_lead: "Handykamera auf den Code richten. Er öffnet diesen Raum auf der Buchungsseite.",
       book_now_label: "Gerade", book_free: "Frei", book_until: "Gebucht bis {t}",
       sound_title: "Klangwelten", playing: "Läuft", vol_down: "Leiser", vol_up: "Lauter",
@@ -534,9 +503,7 @@
     brown: '<path d="M3 12c3-4 5 4 9 0s6 4 9 0"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>',
-    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/>',
-    micOff: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8M3 3l18 18"/>'
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>'
   };
   const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const $ = (id) => document.getElementById(id);
@@ -598,7 +565,7 @@
       sound = { ...S.sound }; Synth.apply(sound);
     }
     studyTick();
-    renderRing(); renderBook(); renderSound(); renderBreak(); renderEmergency();
+    renderRing(); renderBook(); renderSound(); renderBreak(); renderEmergency(); renderVoice();
   }
 
   /* ---------- clock + date ---------- */
@@ -755,7 +722,7 @@
     $("sheet-" + id).classList.remove("hidden");
     $("sheet-" + id).querySelector("[data-back]").focus();
     if (id === "exam") renderExamSetup();
-    return shooters[id] ? shooters[id].start() : Promise.resolve();   // a camera sheet resolves once its camera runs
+    if (shooters[id]) shooters[id].start();
   }
   function closeSheet() {
     if (!openSheet) return;
@@ -1066,117 +1033,29 @@
   $("examEnd").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !holdT && !e.repeat) $("examEnd").dispatchEvent(new PointerEvent("pointerdown")); });
   $("examEnd").addEventListener("keyup", () => { if (holdT) endHold(); });
 
-  /* ---------- voice commands: "Jarvis, ..." ----------
-     The board will do this itself in the end product (keyword spotting on its NPU). In this preview the browser
-     recognises speech, on this device only: Chrome's on-device recognition. Without it, voice commands stay off,
-     unless ?voice=cloud allows the browser's online service. A heard command shows a popup (like the fire alarm),
-     closes whatever screen was open and then does the job. Ignored during an exam, a fire alarm or the SOS dialog. */
-  const VOICE_CLOUD = params.get("voice") === "cloud";
-  const WAKE = /\b(jarvis|jarvi|jervis|javis|jarvas|tschawis)\b[\s,.:!]*/i;
-  const VOICE_ACTIONS = [
-    { re: /\b(selfie|photo of us|picture of us|group (photo|picture)|gruppenfoto)\b/, run: () => voiceOpen("selfie", "v_selfie", true) },
-    { re: /\b(book|reserve|buchen|reservieren)\b/, run: () => roomFree() ? voiceOpen("book", "v_book") : voiceSay("v_booked") },
-    { re: /\b(exam|prüfung|klausur)\b/, run: () => voiceOpen("exam", "v_exam") },
-    { re: /\b(stop|off|silence|quiet|aus|stille)\b/, run: () => { setSound({ kind: "off", volume: sound.volume }); voiceSay("v_stop"); } },
-    { re: /\b(rain|regen|ocean|sea|meer|forest|wald|caf[eé]|white|weiß|pink|rosa|brown|braun)\b/, run: (txt) => voicePlay(txt) },
-    { re: /\b(break|pause)\b/, run: () => voiceOpen("break", "v_break") },
-    { re: /\b(sound|sounds|music|musik|klang|klänge)\b/, run: () => roomBooked() ? voiceOpen("sound", "v_sound") : voiceSay("v_locked") }
-  ];
-  const SOUND_WORDS = { rain: "rain", regen: "rain", ocean: "ocean", sea: "ocean", meer: "ocean", forest: "forest", wald: "forest",
-                        cafe: "cafe", "café": "cafe", white: "white", "weiß": "white", pink: "pink", rosa: "pink", brown: "brown", braun: "brown" };
-  let voiceT = 0;
-  function voicePopup(heard, actionKey, vars, help = false) {
-    if (openSheet) closeSheet();                                   // the popup leaves whatever screen was open
-    $("remind").classList.add("hidden");
-    $("voiceHeard").textContent = heard ? `“${heard}”` : "";
-    $("voiceAction").textContent = t(actionKey, vars);
-    $("voiceHelp").textContent = t("v_help"); $("voiceHelp").classList.toggle("hidden", !help);
+  /* ---------- voice commands: the backend hears "Okay Gleb, ..."; here the answer is shown and said ---------- */
+  let voiceSeen = null, voiceT;
+  function renderVoice() {
+    const v = S.voice || {};
+    $("listen").classList.toggle("hidden", !v.listening);
+    const last = v.last;
+    if (!last || last.id === voiceSeen) return;
+    const loaded = voiceSeen === null;
+    voiceSeen = last.id;
+    if (loaded && Date.now() - parseLocal(last.at) > 10000) return;   // an old answer when the page (re)loads
+    $("voiceText").textContent = `“${last.text}”`;
+    $("voiceMsg").textContent = last.message;
+    $("voiceQr").innerHTML = last.qr_svg || "";   // SVG made by our own backend (segno)
+    $("voiceQr").classList.toggle("hidden", !last.qr_svg);
     $("voice").classList.remove("hidden");
-    clearTimeout(voiceT); voiceT = setTimeout(() => $("voice").classList.add("hidden"), help ? 6000 : 1800);
+    say(last.message);
+    clearTimeout(voiceT);
+    voiceT = setTimeout(() => $("voice").classList.add("hidden"), last.qr_svg ? 60000 : 8000);
   }
-  let heardText = "";
-  const voiceSay = (key, vars) => voicePopup(heardText, key, vars);
-  function voiceOpen(id, key, shoot = false) {
-    voicePopup(heardText, key);
-    setTimeout(async () => {
-      $("voice").classList.add("hidden");
-      await openCard(id);
-      if (shoot) shooters[id].shoot();
-    }, 1500);
+  function say(text) {   // the room's speaker answers (the backend doesn't listen meanwhile)
+    try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = "en-US"; speechSynthesis.speak(u); } catch {}
   }
-  function voicePlay(txt) {
-    if (!roomBooked()) return voiceSay("v_locked");
-    const word = Object.keys(SOUND_WORDS).find((w) => new RegExp(`\\b${w}\\b`).test(txt));
-    const kind = SOUND_WORDS[word];
-    setSound({ kind, volume: sound.volume });
-    voiceSay("v_play", { s: t("s_" + kind) });
-  }
-  function onSpeech(transcript) {
-    const wake = transcript.match(WAKE);
-    if (!wake) return false;                                       // not for us: say "Jarvis" first
-    if (examEnd() || Alarm.active || !$("sosAsk").classList.contains("hidden") || !$("sosOpen").classList.contains("hidden")) return false;
-    heardText = transcript.trim();
-    const cmd = transcript.slice(wake.index + wake[0].length).toLowerCase();
-    const act = VOICE_ACTIONS.find((a) => a.re.test(cmd));
-    if (act) act.run(cmd); else voicePopup(heardText, "v_what", {}, true);
-    return true;
-  }
-  const Voice = (() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let rec = null, mode = "off", want = false, why = "v_off_none";
-    const code = () => (lang === "de" ? "de-AT" : "en-US");
-    // Chrome's on-device speech recognition. Its language pack downloads once, and Chrome only allows that after a
-    // touch on the page: then the next tap anywhere installs it and voice starts.
-    async function onDevice() {
-      try {
-        if (!SR.available) return "none";
-        const opts = { langs: [code()], processLocally: true };
-        const a = await SR.available(opts);
-        if (a === "available") return "yes";
-        if (a === "downloadable" || a === "downloading") return "download";
-      } catch {}
-      return "none";
-    }
-    let waitingForTap = false;
-    async function installOnTap() {
-      if (!waitingForTap) return;
-      waitingForTap = false;
-      why = "v_off_loading"; show();
-      try { await SR.install({ langs: [code()], processLocally: true }); } catch {}
-      start();
-    }
-    addEventListener("pointerdown", installOnTap, true);
-    async function start() {
-      stop();
-      if (!SR) { why = "v_off_none"; return show(); }
-      const local = await onDevice();
-      if (local === "download" && !VOICE_CLOUD) { why = "v_off_tap"; waitingForTap = true; return show(); }
-      if (local !== "yes" && !VOICE_CLOUD) { why = "v_off_none"; return show(); }
-      mode = local === "yes" ? "device" : "cloud"; want = true;
-      rec = new SR();
-      rec.lang = code(); rec.continuous = true; rec.interimResults = false;
-      if (mode === "device") rec.processLocally = true;
-      rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) onSpeech(e.results[i][0].transcript); };
-      rec.onerror = (e) => {
-        const stopFor = { "not-allowed": "v_off_mic", "service-not-allowed": "v_off_mic", "language-not-supported": "v_off_none", network: "v_off_net" }[e.error];
-        if (stopFor) { want = false; mode = "off"; why = stopFor; show(); }
-      };
-      rec.onend = () => { if (want) setTimeout(() => { try { rec.start(); } catch {} }, 400); };   // keep listening
-      try { rec.start(); } catch { mode = "off"; why = "v_off_mic"; }
-      show();
-    }
-    function stop() { want = false; if (rec) { try { rec.abort(); } catch {} rec = null; } mode = "off"; }
-    // the microphone in the top bar is always there: listening, or crossed out; tapping it says why it's off
-    function show() {
-      $("mic").classList.remove("hidden");
-      $("mic").classList.toggle("off", mode === "off");
-      $("mic").innerHTML = ic(mode === "off" ? "micOff" : "mic");
-      $("mic").title = mode === "off" ? t(why) : t(mode === "cloud" ? "mic_cloud" : "mic");
-      $("mic").setAttribute("aria-label", $("mic").title);
-    }
-    $("mic").addEventListener("click", () => toast($("mic").title));
-    return { start, show, get mode() { return mode; } };
-  })();
+  $("voiceOk").addEventListener("click", () => { clearTimeout(voiceT); $("voice").classList.add("hidden"); });
 
   /* ---------- break reminder: every WATER_MIN minutes while people study here ---------- */
   let studySince = null, lastRemind = null, remindHideT = 0;
@@ -1302,8 +1181,8 @@
     $("eStart").innerHTML = t("exam_start") + ic("arrow");
     $("eDown").setAttribute("aria-label", t("minus")); $("eUp").setAttribute("aria-label", t("plus"));
     $("examEndTxt").textContent = t("exam_hold"); $("examEnd").setAttribute("aria-label", t("exam_hold"));
-    $("voiceIcon").innerHTML = ic("mic");
-    renderExamSetup(); renderExam(); Voice.show();
+    $("voiceKicker").textContent = t("voice_kicker"); $("listen").textContent = t("listening");
+    renderExamSetup(); renderExam();
     $("bStart").innerHTML = t("start_break") + ic("arrow");
     $("bMore").textContent = t("more5"); $("bBack").innerHTML = ic("check") + t("im_back");
     $("bDown").setAttribute("aria-label", t("minus")); $("bUp").setAttribute("aria-label", t("plus"));
@@ -1317,7 +1196,6 @@
     lang = lang === "en" ? "de" : "en";
     try { localStorage.setItem("roomv-lang", lang); } catch {}
     applyText();
-    if (Voice.mode !== "off") Voice.start();   // listen in the new language
   });
 
   /* ---------- keyboard ---------- */
@@ -1344,9 +1222,8 @@
   applyText();
   poll(); setInterval(poll, 1500);
   Alarm.start();
-  Voice.start();
   renderExam();
-  window.roomDisplay = { showReminder, Alarm, Synth, scrollByCards, voice: onSpeech, Voice };   // for demos and tests
+  window.roomDisplay = { showReminder, Alarm, Synth, scrollByCards };   // for demos and tests
 })();
 </script>
 </body>
