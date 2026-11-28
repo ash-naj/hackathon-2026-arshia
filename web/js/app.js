@@ -627,6 +627,13 @@ function ratingBox(r) {
   return `<details class="rating-box"><summary>${ic("star")} ${esc(t("ratings"))}</summary><div class="rating-body">${avg}${mine}</div></details>`;
 }
 
+// What the room is like (app/room_info.py): a sentence and feature chips, in the header's free space.
+function aboutRoom(r) {
+  if (!r.about) return "";
+  const chips = r.about.features.map((f) => `<li><span aria-hidden="true">${f.icon}</span>${esc(f[lang] ?? f.en)}</li>`).join("");
+  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p><ul class="feature-chips">${chips}</ul></div>`;
+}
+
 function renderSheetHead() {
   const r = state.sheet.room;
   const live = r.live ? `<span class="live-badge">LIVE</span>` : "";
@@ -642,6 +649,7 @@ function renderSheetHead() {
       </div>
       ${roomFeatures(r)}
     </div>
+    ${aboutRoom(r)}
     <div class="sheet-tools">
       ${favButton(r)}
       ${wayButton(r.id)}
@@ -786,6 +794,8 @@ function boardCard(r) {
         <div class="noise-meter"><i style="left:${pct.toFixed(1)}%"></i></div></div>
     </div>
     ${line ? `<div class="muted small">${t("board_minute")}</div><svg class="noise-line" viewBox="0 0 120 30" preserveAspectRatio="none"><polyline points="${line}"/></svg>` : ""}
+    ${r.light ? `<div class="board-light"><span class="door-led ${esc(r.light)}"></span>
+      <span class="muted small">${t("board_light")}: <b>${esc(t(`light_${r.light}`))}</b></span></div>` : ""}
     <p class="muted small board-hw">${t("board_hw")}</p>
   </div>`;
 }

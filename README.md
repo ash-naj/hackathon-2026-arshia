@@ -131,6 +131,14 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
 - **Noise:** the PDM microphone (RMS mapped to about 30-90 dB), sent as JSON to `aau-hack26/rooms/Z.1.04/readings`:
   `{"room_id":"Z.1.04","noise_db":37.2}`. The backend (`app/mqtt_feed.py`) subscribes to both topics.
   The LIVE badge goes off 3 s after the last reading (board stopped) and comes back with the next one.
+- **Door light:** an RGB LED (WS2812 / NeoPixel) on **D1 (GPIO2)** shows the room's state in the corridor: green free,
+  green blinking booked within 15 min, yellow shared (join in), red in use, violet blinking ghost (nobody there,
+  being released), blue on a break, red flashing emergency, dim white backend unreachable. The backend works the state
+  out from the bookings and sensors (`app/room_light.py`) and publishes one word, retained, to
+  `aau-hack26/rooms/Z.1.04/light` (on every change and every 5 s); the board subscribes and drives the LED. The XIAO's
+  own orange LED (GPIO21) is on while the room is taken. The website's live card shows the same light. In Velxio:
+  add a NeoPixel, wire DIN to D1, VDD to 3V3/5V and VSS to GND. Run only one backend at a time while the board runs:
+  every backend publishes the light to the same topic.
 - Earlier on-board versions (face detector, COCO detector on the board, ~1 min per result in Velxio) are in the git
   history and the tag `board-v1`.
 

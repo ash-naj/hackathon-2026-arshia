@@ -17,6 +17,10 @@
 // In Velxio: Camera button = your webcam, Mic button = your microphone (off = test pattern / 440 Hz tone).
 // Display + speaker: the XIAO has none, so HAS_DISPLAY adds "display":true to every reading and the backend opens a
 // small window on the laptop that acts as the room's touch display and speaker while this board runs (app/display.py).
+// Door light: an RGB LED (WS2812 / NeoPixel, data in on D1 = GPIO2) shows the room's state to people in the corridor.
+// The backend works it out from the bookings (app/room_light.py) and publishes one word to
+// aau-hack26/rooms/<room>/light every few seconds; the board picks the colour and blinks it. The XIAO's own orange LED
+// (GPIO21) is on while the room is taken. No word for 15 s (backend down) = dim white "offline".
 // Libraries: Chirale_TensorFlowLite, PubSubClient. Files: sketch.ino + person_model.h (+ frame_key.h).
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -45,6 +49,9 @@ const int MQTT_PORT = 1883;
 const uint32_t FRAME_EVERY_MS = 250;         // at most ~4 frames per second
 const float ARRIVAL_SCORE = 0.70;            // fallback model: one frame this sure = present
 const float VOTE_SCORE = 0.60;               // ... or 2 of the last 3 frames at least this sure
+const int LIGHT_PIN = 2;                     // D1: WS2812 data in
+const int USER_LED = 21;                     // the XIAO's orange LED, on when LOW
+const uint32_t LIGHT_STALE_MS = 15000;       // no word from the backend for this long = offline
 
 // Seeed's camera pin map for the Sense board (same as Velxio's camera example)
 #define XCLK_GPIO_NUM 10
@@ -228,13 +235,55 @@ void micTask(void*) {
 
 WiFiClient net;
 PubSubClient mqtt(net);
-String readingsTopic, frameTopic, audioTopic;
+String readingsTopic, frameTopic, audioTopic, lightTopic;
+
+// --- door light: the backend says the state, the board shows it ---
+char lightWord[12] = "";                     // free, soon, shared, busy, ghost, break, sos, closed
+uint32_t lightAt = 0;                        // millis() of the last word (0 = none yet)
+
+void onMessage(char* topic, byte* payload, unsigned int len) {
+  if (lightTopic != topic) return;
+  const unsigned int n = min(len, (unsigned int)sizeof lightWord - 1);
+  char word[sizeof lightWord];
+  memcpy(word, payload, n);
+  word[n] = 0;
+  if (strcmp(word, lightWord)) Serial.printf("light: %s\n", word);
+  strcpy(lightWord, word);
+  lightAt = millis() | 1;
+}
+
+// Colour and blink of the current state; called often (every ~20 ms while waiting), writes the LED only on a change.
+void showLight() {
+  static uint32_t shown = 0xFFFFFFFF;
+  uint32_t rgb = 0x101010;                   // offline: dim white
+  int blinkMs = 0;
+  bool taken = false;
+  if (lightAt && millis() - lightAt < LIGHT_STALE_MS) {
+    const String w = lightWord;
+    if (w == "free") rgb = 0x00C000;
+    else if (w == "soon") { rgb = 0x00C000; blinkMs = 500; }
+    else if (w == "shared") { rgb = 0xC08000; taken = true; }
+    else if (w == "busy") { rgb = 0xC00000; taken = true; }
+    else if (w == "ghost") { rgb = 0x7000C0; blinkMs = 500; taken = true; }
+    else if (w == "break") { rgb = 0x0030C0; taken = true; }
+    else if (w == "sos") { rgb = 0xFF0000; blinkMs = 150; taken = true; }
+    else rgb = 0;                            // closed (or a word this sketch doesn't know): off
+  }
+  if (blinkMs && (millis() / blinkMs) % 2) rgb = 0;
+  digitalWrite(USER_LED, taken ? LOW : HIGH);
+  if (rgb == shown) return;
+  shown = rgb;
+  rgbLedWrite(LIGHT_PIN, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+}
 
 bool mqttReady() {
   if (WiFi.status() != WL_CONNECTED) return false;
   if (mqtt.connected()) return true;
   String id = String("xiao-") + String((uint32_t)ESP.getEfuseMac(), HEX);
-  if (mqtt.connect(id.c_str())) return true;
+  if (mqtt.connect(id.c_str())) {
+    mqtt.subscribe(lightTopic.c_str());      // retained: the current state arrives right away
+    return true;
+  }
   Serial.printf("MQTT connect failed (%d)\n", mqtt.state());
   return false;
 }
@@ -311,6 +360,8 @@ void sendSpeech() {}
 void setup() {
   Serial.begin(115200);
   delay(300);
+  pinMode(USER_LED, OUTPUT);
+  showLight();                               // dim white until the backend sends the room's state
   sealed = (uint8_t*)heap_caps_malloc(SEALED_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   camOk = startCamera();
   if (camOk) Serial.printf("CAM OK (%dx%d)\n", FW, FH);
@@ -335,7 +386,10 @@ void setup() {
   readingsTopic = String("aau-hack26/rooms/") + ROOM_ID + "/readings";
   frameTopic = String("aau-hack26/rooms/") + ROOM_ID + "/frame";
   audioTopic = String("aau-hack26/rooms/") + ROOM_ID + "/audio";
+  lightTopic = String("aau-hack26/rooms/") + ROOM_ID + "/light";
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setCallback(onMessage);
+  mqttReady();
 }
 
 uint32_t lastFrame = 0, sent = 0, failed = 0;
@@ -344,6 +398,7 @@ void loop() {
   while (millis() - lastFrame < FRAME_EVERY_MS) {   // speech goes out as soon as it is there
     sendSpeech();
     mqtt.loop();
+    showLight();
     delay(20);
   }
   lastFrame = millis();
@@ -380,4 +435,5 @@ void loop() {
   if (mqttReady()) mqtt.publish(readingsTopic.c_str(), json.c_str());
   Serial.println(json);
   mqtt.loop();
+  showLight();
 }
