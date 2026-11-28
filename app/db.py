@@ -6,6 +6,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
+from app import room_info
 from app.auth import hash_password
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +35,9 @@ CREATE TABLE IF NOT EXISTS bookings (
 CREATE TABLE IF NOT EXISTS emergencies (
     id INTEGER PRIMARY KEY, room_id TEXT NOT NULL REFERENCES rooms(id), created_at TEXT NOT NULL,
     resolved_at TEXT);
+CREATE TABLE IF NOT EXISTS room_info (
+    room_id TEXT PRIMARY KEY REFERENCES rooms(id), description_en TEXT NOT NULL, description_de TEXT NOT NULL,
+    features TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS bookings_room_time ON bookings (room_id, status, start);
 CREATE INDEX IF NOT EXISTS bookings_user_time ON bookings (user_id, status, start);
 """
@@ -131,6 +135,7 @@ def init() -> None:
             "closed=excluded.closed, listed=1, label=excluded.label",
             rooms,
         )
+        room_info.seed(conn)   # made-up descriptions and features for rooms that have none yet
         for email, name in DEMO_USERS:
             if not conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
                 conn.execute("INSERT INTO users (email, name, pw_hash) VALUES (?, ?, ?)",

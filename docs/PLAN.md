@@ -62,6 +62,7 @@ XIAO ESP32S3 Sense (Velxio simulator or real board), room Z.1.04
   camera (your webcam in Velxio) -> person model ON the board (TensorFlow Lite Micro) -> presence
   camera -> empty-room snapshot diff -> left items        PDM mic -> noise_db
   -> MQTT publish  aau-hack26/rooms/Z.1.04/readings  (public broker broker.hivemq.com:1883, JSON)
+  <- MQTT subscribe aau-hack26/rooms/Z.1.04/light  (backend -> board: one word, retained; drives the RGB door LED)
        -> backend subscribes (app/mqtt_feed.py) -> same storage as POST /api/readings
 web/ (UI + map3d/, Three.js from CDN) <-- JSON --> FastAPI + SQLite (app/)
                                                    (simulates every other room; rooms from web/map3d/campus.json)
@@ -121,7 +122,7 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 | POST | `/api/register` | `{email, password, name?}` returns 201 `{email, name}` and logs in. 400 if the email isn't `@edu.aau.at` or the password is under 4 characters, 409 if the account exists |
 | POST | `/api/login` | `{email, password}` sets a session cookie. `POST /api/logout`, `GET /api/me` returns `{email, name}` or 401 |
 | GET | `/api/rooms?q=` | `[{id, floor, capacity, name, status, noise_db, noise_class, people, seats_free, live, sensor, ghost_release_at, bookings_now:[{id, mode, purpose, seats, end, shareable}]}]`; poll it every few seconds to colour the 3D model. `q` filters like `/api/search` |
-| GET | `/api/rooms/{id}` | the room above plus `bookings_today:[booking]` |
+| GET | `/api/rooms/{id}` | the room above plus `bookings_today:[booking]`, `about:{description:{en,de}, features:[{key,icon,en,de}]}` (made-up room descriptions, `app/room_info.py`, table `room_info`) and `light` (board room only: the door-light word, see README "Door light"; null elsewhere) |
 | GET | `/api/rooms/{id}/availability?date=YYYY-MM-DD` | `{room_id, date, open, close, slots:[{start:"HH:MM", end, status, seats_free, shareable, noise}]}`; slot `status` is `free`, `partial`, `full`, `closed` or `past` |
 | GET | `/api/calendar?date=YYYY-MM-DD` | **The picker's calendar, one call for all rooms:** `{date, open, close, rooms: {room_id: {free_hours, slots:[same as availability]}}}`. `free_hours` = bookable hours left that day |
 | POST | `/api/rooms/{id}/rating` | `{stars: 1-5}` → `{room_id, rating, votes, my_rating}`. Only after the user had an active booking there that has started (403 otherwise); rating again replaces the old vote |

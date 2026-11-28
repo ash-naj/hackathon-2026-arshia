@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from app import assistant, auth, booking, campus_sim, clock, db, display, mqtt_feed, vision, voice
+from app import assistant, auth, booking, campus_sim, clock, db, display, mqtt_feed, room_info, room_light, vision, voice
 from app.booking import ApiError
 
 WEB_DIR = db.ROOT / "web"
@@ -31,6 +31,7 @@ async def lifespan(_app: FastAPI):
         listener = voice.start(vision.frame_key(), voice_command)
         mqtt_client = mqtt_feed.start(mqtt_reading, detector.submit if detector else None,
                                       listener.submit if listener else None)
+        room_light.start(lambda topic, word: mqtt_client.publish(topic, word, retain=True))
     display.start(int(os.environ.get("PORT", "8000")))
     yield
     if mqtt_client:
@@ -183,7 +184,9 @@ def room_detail(room_id: str, request: Request, conn: Conn):
             "my_rating": booking.my_rating(conn, user["id"], room_id) if user else None,
             "favorite": room_id in booking.favorite_ids(conn, user and user["id"]),
             "likes": booking.likes(conn, room_id),
-            "can_rate": bool(user) and booking.can_rate(conn, user["id"], room_id, now)}
+            "about": room_info.about(conn, room_id),
+            "can_rate": bool(user) and booking.can_rate(conn, user["id"], room_id, now),
+            "light": room_light.light(conn, room_id, now) if room_id == booking.BOARD_ROOM else None}
 
 
 @app.get("/api/rooms/{room_id}/availability")
@@ -335,7 +338,8 @@ def display_state(room_id: str, request: Request, conn: Conn):
             "bookings_now": state["bookings_now"], "break_until": state["break_until"],
             "sound": display.sound(room_id), "sounds": list(display.SOUNDS),
             "emergency": emergency_out(emergency) if emergency else None,
-            "booking_url": booking_link(request, room_id), "voice": voice.state(room_id, now)}
+            "booking_url": booking_link(request, room_id), "voice": voice.state(room_id, now),
+            "light": room_light.light(conn, room_id, now)}
 
 
 @app.get("/api/display/{room_id}/qr")
