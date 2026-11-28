@@ -105,6 +105,11 @@ and left items (yes/no) reach the website. 50 tests pass. Runbook: `README.md`.
   closed by hand; the launcher loop survives errors.
 - Gleb (28 Nov): the board is the voice trigger: `"speech": true` in its readings gates the laptop microphone;
   "Okay Gleb" must start the sentence; "set a break for N minutes".
+- Gleb (28 Nov): Vosk small-en (41 MB) with the command vocabulary replaces Whisper as default (Whisper heard too
+  much nonsense live): 0.15 s on the CPU, 35/36 TTS commands with noise, no false wakes; many ways to say each
+  command, plus louder/quieter and "what can you do". `VOICE_ENGINE=whisper` keeps the old engine.
+- Gleb (28 Nov): one camera for both: the display's selfie preview and photo come from the board camera
+  (`/api/display/{room}/camera`), which also counts people; the page no longer opens the webcam (`?webcam=1` does).
 
 ---
 
