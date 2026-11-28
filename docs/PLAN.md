@@ -206,7 +206,9 @@ lines, AAU blue (`#497284`, from the logo), no decoration; red only for SOS and 
 English or German (checked on every screen and state, overlays included), English/German (same `roomv-lang` choice as
 the website), screen-reader labels, reduced motion respected. SOS is always top right, asks "Call the police?" first,
 shows "Calling the police (133)…" for a few seconds, then "Police called" until someone presses "End emergency".
-Selfie: this computer's webcam (preview mirrored, photo not), else the board camera's frame. Sounds are synthesised
+Selfie: the **board camera** (in Velxio the laptop webcam is that camera, and a webcam can't be opened twice): live
+preview from `GET /api/display/{room}/camera` (newest board frame, display token, 409 when not live), the photo is the
+same frame; the same camera keeps counting people. `?webcam=1` uses the display device's own webcam instead. Sounds are synthesised
 in the page (Web Audio), no files; the café is murmuring voices, cups and spoons and the coffee machine.
 
 Shown without a button:
@@ -221,6 +223,43 @@ Shown without a button:
   (`--use-fake-ui-for-media-stream` in `app/display.py`; it's its own browser profile on this page only). On a real
   board the same check is a Goertzel filter at ~3.1 kHz on the PDM microphone.
 - Demo: `?demo=1` then key **W** = break reminder, **F** = fire alarm for 15 s.
+
+#### Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)
+The board's microphone is read all the time; speech (clearly louder than the room's background, 0.5 s before until
+0.8 s of quiet, max 8 s) goes encrypted with the frame key to `aau-hack26/rooms/<room>/audio` (16-byte counter
+block + AES-128-CTR of [flag byte, 1 = last piece] + 16 kHz 16-bit mono PCM, 0.5 s per message; no frames while
+speech is sent). The backend turns it into text with **Vosk small-en** (41 MB, CPU, ~0.15 s per command) restricted
+to the ~170 words the commands are made of (`VOCAB`): it hears "Gleb" reliably and a chat can't come out as a command
+(test: 35/36 spoken commands right with background noise, 0 of 6 normal sentences triggered).
+`VOICE_ENGINE=whisper` uses Whisper small.en instead (free text; GPU ~0.3 s, CPU ~3 s). Only sentences that start
+with "Okay Gleb" count; nothing is stored.
+**In Velxio** the simulated microphone loses ~75% of the sound (holes of zeros) and the mic task slows the board
+(frames ~3 s instead of ~0.5 s), so the sketch has `SEND_SPEECH 0` and, while the board is online, the backend
+listens to the **laptop's microphone** instead (same speech rules, `VOICE_MIC=board` turns that off for a real board
+with `SEND_SPEECH 1`). **The board is the trigger:** its readings say `"speech": true` while its microphone hears
+someone talking (louder than the room's background), and a laptop recording goes to Whisper only if the board heard
+speech meanwhile (waits up to 3 s for the board's late reading). The sentence must **start** with "Okay Gleb".
+Commands:
+
+| Say "Okay Gleb, ..." | Does |
+|---|---|
+| book / reserve / grab / get me the room + at 3 pm, at 14:30, for five o'clock, half past four, at noon, this evening at 7, tomorrow at 10, in 30 minutes, now | books this room for 1 hour, 1 person, from that time (half hours; "now" = this half hour), account "Voice booking"; no time → asks for one |
+| play / put on / start / turn on + rain, ocean (sea, waves, beach), forest (birds, nature), cafe (coffee), white / pink / brown noise | soundscape, only while the room is booked (as on the display) |
+| louder / turn it up; quieter / turn it down | volume ±20 of the playing sound |
+| turn off the sound / stop the music / mute | sound off |
+| take a selfie / photo / picture / snapshot | selfie from the board camera, with QR code |
+| set a break / pause / timer for 10 minutes, half an hour | take a break (5-30 min) while the room is booked; no minutes → asks |
+| we're back / end the break / the break is over | ends the break |
+| what can you do / help | says the list of commands |
+
+`GET /api/display/{room}` → `voice: {listening, last}`. `listening`: speech is arriving right now (show a mic).
+`last` (for 60 s after the command, null otherwise): `{id, at, text, action, ok, message}` + per action
+`booking_id` / `sound` / `selfie_url, qr_svg, expires_at` / `break_until`. `action` is `book`, `sound`, `selfie`,
+`volume`, `break`, `break_end`, `help`, `unknown` or `wake` (a lone "Okay Gleb": "Yes? Say the command", the next sentence within 8 s
+is the command; several "Okay Gleb, ..." in one breath each run); `ok: false` means `message` says what's wrong ("Say a time: ...").
+The page (done, Gleb): "Listening…" while `listening`; when `last.id` changes a card "Gleb heard" shows `text` and
+`message` (8 s, a selfie's `qr_svg` for 60 s) and the display **says** `message` (speech synthesis, English). Answers
+never contain the wake words, and the laptop microphone is muted while the display talks, so Gleb never answers himself.
 
 ### Frontend flow (claude-3 / Martha; every call above is live on `uvicorn app.main:app`)
 1. **Login page:** `POST /api/login` or `POST /api/register`, then the main page. On load, `GET /api/me`; 401 →
