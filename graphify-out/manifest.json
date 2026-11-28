@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "web/index.html": {
-    "mtime": 1795895670.5796447,
-    "seen": 1795895940.2973154,
-    "ast_hash": "55ac7f5b630838f4dcb56041267340c8",
+    "mtime": 1795896200.5550303,
+    "seen": 1795896231.5341492,
+    "ast_hash": "e806830de84d1d9297fb0363b43371a3",
     "semantic_hash": ""
   },
   "web/login.html": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "web/js/i18n.js": {
-    "mtime": 1795895773.6209183,
-    "seen": 1795895940.297264,
-    "ast_hash": "e18b413675ce05bbd32d4651a6e99a76",
+    "mtime": 1795896200.410318,
+    "seen": 1795896231.534082,
+    "ast_hash": "689539d191c55cbedc7e4af951ccaf1b",
     "semantic_hash": ""
   },
   "web/img/login.jpg": {
