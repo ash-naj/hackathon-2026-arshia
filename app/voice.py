@@ -4,14 +4,15 @@ The board (firmware/xiao_sense/sketch.ino) cuts speech out of its microphone str
 with the camera frame key (AES-128-CTR) because the broker is public, to aau-hack26/rooms/<room>/audio. Payload: 16-byte
 counter block + ciphertext of [1 flag byte (1 = last chunk of the utterance)] + 16 kHz mono 16-bit PCM.
 
-In Velxio the laptop's microphone records instead (its sound is far better), but only speech the board noticed too:
-the board sends "speech": true in its readings while someone talks (app/main.py -> board_speech), and a recording
-from the laptop counts only if the board heard speech meanwhile. So the board is the trigger, the laptop the ear.
+In Velxio the laptop's microphone records instead (its sound is far better). The board still listens: its readings say
+"speech": true while someone talks (app/main.py -> board_speech), shown as "Listening..." on the display. With
+VOICE_BOARD_GATE=1 (a real board) only recordings the board heard too go to recognition; in Velxio the board samples
+too little sound for that (32 ms every ~1.2 s, mostly gaps) and dropped many commands.
 
-Speech to text: Vosk small-en (41 MB, CPU, ~0.15 s per command), restricted to the words the commands are made of
-(VOCAB): it can't turn a chat into a command and hears "Gleb" reliably. VOICE_ENGINE=whisper uses Whisper small.en
-instead (faster-whisper, free text; NVIDIA GPU ~0.3 s, CPU ~3 s). Only sentences that start with "Okay Gleb" count;
-everything else is dropped. Audio and text are never stored. Commands (many ways to say each, see command()):
+Speech to text: Whisper small.en (faster-whisper; NVIDIA GPU ~0.5 s, CPU ~3 s): on the real voice in the room it got
+every sentence right. VOICE_ENGINE=vosk uses Vosk small-en restricted to the words the commands are made of (VOCAB;
+CPU ~0.15 s, can't say "selfie") for laptops without a GPU. Only what follows "Okay Gleb" counts; everything else is
+dropped. Audio and text are never stored. Commands (many ways to say each, see command()):
   book / reserve the room at 3 pm, for five o'clock, tomorrow at 10, in 30 minutes, now
                                    -> this room, 1 hour, 1 person (booked by the "Voice booking" account)
   play / put on / start rain, ocean, forest, cafe, white / pink / brown noise; louder, quieter; turn off the sound
@@ -72,6 +73,7 @@ SOUND_WORDS = {"rain": "rain", "rainy": "rain", "raining": "rain", "ocean": "oce
                "jungle": "forest", "cafe": "cafe", "café": "cafe", "coffee": "cafe", "restaurant": "cafe",
                "chatter": "cafe", "white": "white", "pink": "pink", "brown": "brown"}
 VOLUME_STEP = 20
+OFF = r"\b(stop|off|mute|silence|no more)\b|\bturn of\b"   # Vosk hears "turn off" as "turn of"
 HELP = ("You can say: book the room at 3 pm, play rain, louder, turn off the sound, take a photo, "
         "set a break for 10 minutes, or we're back")
 # Every word the commands are made of. Vosk only picks among these (anything else becomes "[unk]"): fast, and a chat
@@ -95,7 +97,6 @@ BOARD_SLACK = 1.0        # seconds: the board's reading may come a little before
 BOARD_WAIT = 3.0         # seconds a finished laptop recording waits for the board's (late) "speech" reading
 last: dict[str, dict] = {}       # room -> the last command and what came of it
 waiting: dict[str, datetime] = {}   # room -> when a lone "Okay Gleb" was heard (the command comes next)
-muted_until: dict[str, float] = {}  # room -> time.monotonic() until which the display is still saying an answer
 board_speech_at: dict[str, float] = {}  # room -> time.monotonic() of the board's last "speech": true
 heard_at: dict[str, float] = {}  # room -> time.monotonic() of the last audio chunk or board "speech"
 lock = threading.Lock()
@@ -132,6 +133,9 @@ def merge_numbers(ws: list[str]) -> list[str]:
             if n >= 20 and nxt in NUMBERS and 0 < NUMBERS[nxt] < 10 and nxt not in ("a", "an"):
                 n += NUMBERS[nxt]
                 i += 1
+            elif n >= 20 and nxt in ("want", "won"):   # Vosk: "twenty want thirty" = 21:30
+                n += 1
+                i += 1
             out.append(str(n))
         else:
             out.append(w)
@@ -140,13 +144,20 @@ def merge_numbers(ws: list[str]) -> list[str]:
 
 
 def wake_parts(ws: list[str]) -> list[list[str]]:
-    """The words after each "Okay Gleb" up to the next one; [] unless the sentence starts with it (one filler word
-    like "um" before it is fine)."""
-    starts = [i for i in range(len(ws) - 1)
-              if ws[i] in WAKE and difflib.SequenceMatcher(None, ws[i + 1], "gleb").ratio() >= 0.6]
-    if not starts or starts[0] > 1:
+    """The words after each "Okay Gleb" up to the next one; [] when it isn't said."""
+    def gleb(w: str) -> bool:
+        return difflib.SequenceMatcher(None, w, "gleb").ratio() >= 0.6
+
+    starts = [i for i in range(len(ws) - 1) if ws[i] in WAKE and gleb(ws[i + 1])]
+    if not starts:
         return []
-    return [ws[a + 2:b] for a, b in zip(starts, starts[1:] + [len(ws)])]
+    # Words before the first "Okay Gleb" are ignored: in a loud room the recording also holds other people's talk.
+    # A later "Okay Gleb" in the same breath starts the next command, also when its "okay" was misheard ("give
+    # gleb"): "Gleb" only ever comes up as the wake word. Each command starts after its "Gleb".
+    glebs = [starts[0] + 1] + [i for i in range(starts[0] + 2, len(ws)) if gleb(ws[i])]
+    ends = [g - (1 if g - 1 > prev else 0) for prev, g in zip(glebs, glebs[1:])] + [len(ws)]
+    parts = [ws[g + 1:e] for g, e in zip(glebs, ends)]
+    return [p for p in parts[:-1] if p] + parts[-1:]   # an empty one only at the end (a lone "Okay Gleb": "Yes?")
 
 
 def next_slot(t: datetime) -> datetime:
@@ -233,14 +244,17 @@ def command(rest: list[str], now: datetime) -> dict:
         return {"action": "break", "minutes": minutes_in(rest)}
     if said(r"\b(selfie|self|photo|photograph|picture|pic|snapshot)\b"):
         return {"action": "selfie"}
-    if said(r"\b(louder|volume up|turn (it |the sound |the music )?up|more volume)\b"):
-        return {"action": "volume", "step": VOLUME_STEP}
-    if said(r"\b(quieter|softer|volume down|turn (it |the sound |the music )?down|less volume)\b"):
-        return {"action": "volume", "step": -VOLUME_STEP}
+    step = (VOLUME_STEP if said(r"\b(louder|volume up|turn (it |the sound |the music )?up|more volume)\b") else
+            -VOLUME_STEP if said(r"\b(quieter|softer|volume down|turn (it |the sound |the music )?down|less volume)\b")
+            else 0)
+    if kind and not said(OFF):   # "play some rain louder": both
+        return {"action": "sound", "kind": kind, **({"step": step} if step else {})}
+    if step:
+        return {"action": "volume", "step": step}
     if said(r"\b(book|booking|reserve|reservation|grab)\b|\bget (me |us )?(the |this |a )?room\b"):
         return {"action": "book", "start": parse_time(rest, now)}
     if kind or said(r"\b(sound|sounds|music|noise|play|playing|put on|turn on|switch on)\b"):
-        if said(r"\b(stop|off|mute|silence|no more)\b"):
+        if said(OFF):
             return {"action": "sound", "kind": "off"}
         return {"action": "sound", "kind": kind}
     if said(r"\b(mute|silence)\b|\bbe quiet\b"):
@@ -265,18 +279,31 @@ def run(conn, room_id: str, cmd: dict, now: datetime, base_url: str) -> tuple[bo
     if action == "book":
         if cmd["start"] is None:
             return False, "At what time? Say for example: book the room at 3 pm, or now", {}
-        req = {"room_id": room_id, "start": cmd["start"], "hours": BOOK_HOURS, "mode": "partial",
+        start = cmd["start"]
+        # everyone books through the one "Voice booking" account: an overlapping voice booking of this room is
+        # simply "already booked" (not the account's own "you already have a booking")
+        end = start + timedelta(hours=BOOK_HOURS)
+        same = conn.execute("SELECT start, end FROM bookings WHERE user_id = ? AND room_id = ? AND status = 'active' "
+                            "AND start < ? AND end > ?", (voice_user(conn), room_id, booking.fmt(end),
+                                                          booking.fmt(start))).fetchone()
+        if same:
+            return False, f"{room_id} is already booked from {same['start'][11:16]} to {same['end'][11:16]}", {}
+        req = {"room_id": room_id, "start": start, "hours": BOOK_HOURS, "mode": "partial",
                "seats": BOOK_SEATS, "purpose": "custom", "custom_purpose": "Booked by voice"}
         b = booking.create_booking(conn, voice_user(conn), req, now)
-        start = cmd["start"]
         return True, f"Booked {room_id}, {start:%H:%M}-{start + timedelta(hours=BOOK_HOURS):%H:%M}, 1 person", \
             {"booking_id": b["id"]}
     if action == "sound":
         if cmd["kind"] is None:
             return False, "Which sound? Rain, ocean, forest, cafe, white, pink or brown noise", {}
         if cmd["kind"] != "off" and not booking.current_bookings(conn, room_id, now):
-            return False, "Sounds only play while the room is booked", {}
-        volume = display.sound(room_id)["volume"]
+            soon = conn.execute("SELECT start FROM bookings WHERE room_id = ? AND status = 'active' AND start > ? "
+                                "AND substr(start, 1, 10) = ? ORDER BY start", (room_id, booking.fmt(now),
+                                                                                 now.date().isoformat())).fetchone()
+            if soon:
+                return False, f"{room_id} is booked from {soon['start'][11:16]}: sounds can play from then", {}
+            return False, "Sounds only play while the room is booked. Book it first", {}
+        volume = max(0, min(100, display.sound(room_id)["volume"] + cmd.get("step", 0)))
         display.set_sound(room_id, cmd["kind"], volume)
         return True, "Sound off" if cmd["kind"] == "off" else f"Playing {cmd['kind']}", {"sound": cmd["kind"]}
     if action == "volume":
@@ -333,14 +360,9 @@ def handle(conn, room_id: str, text: str, now: datetime, base_url: str) -> dict 
             last[room_id] = {"id": n, "at": now.isoformat(timespec="seconds"), "text": said,
                              "action": cmd["action"], "ok": ok, "message": message, **extra}
         log.warning("VOICE %s: %r -> %s", room_id, said, message)
-        with lock:   # the display says the answer out loud: the laptop microphone doesn't listen meanwhile
-            muted_until[room_id] = max(muted_until.get(room_id, 0.0), time.monotonic()) + speaking_time(message)
+    # The display says the answer out loud and the microphone hears it too: harmless, because no answer contains
+    # "Okay Gleb" and "yes" isn't one of Vosk's words (so Gleb's own "Yes?" never becomes the awaited command).
     return last.get(room_id) if rests else None
-
-
-def speaking_time(message: str) -> float:
-    """Seconds until the display has said the answer: up to one poll (1.5 s) plus ~14 characters per second."""
-    return 2.0 + len(message) / 14
 
 
 def state(room_id: str, now: datetime) -> dict:
@@ -418,9 +440,9 @@ class Voice:
         return " ".join(s.text.strip() for s in segments if s.no_speech_prob < NO_SPEECH).strip()
 
     def load(self) -> None:
-        """Vosk (default; downloads its 41 MB model on the first start) or Whisper (VOICE_ENGINE=whisper)."""
+        """Whisper (default) or Vosk (VOICE_ENGINE=vosk; downloads its 41 MB model on the first start)."""
         self.vosk = None
-        if os.environ.get("VOICE_ENGINE", "vosk") == "vosk":
+        if os.environ.get("VOICE_ENGINE", "whisper") == "vosk":
             import vosk   # imported here so tests and the backend run without it
             vosk.SetLogLevel(-1)
             self.vosk = vosk
@@ -469,8 +491,10 @@ class Voice:
             try:
                 t = time.monotonic()
                 text = self.transcribe(pcm)
-                log.info("heard in %s (%.1f s audio, %.1f s to text): %r", room_id, len(pcm) / 2 / RATE,
-                         time.monotonic() - t, text)
+                # VOICE_LOG=1 prints every sentence (for testing); otherwise only "Okay Gleb" commands are logged
+                (log.warning if os.environ.get("VOICE_LOG") == "1" else log.info)(
+                    "heard in %s (%.1f s audio, %.1f s to text): %r", room_id, len(pcm) / 2 / RATE,
+                    time.monotonic() - t, text)
                 if text:
                     self.act(room_id, text)
             except Exception:   # one bad utterance must never stop the listener
@@ -486,11 +510,6 @@ class Speech:
         self.before: deque = deque(maxlen=PRE_BLOCKS)
         self.parts: list[np.ndarray] | None = None
         self.quiet = 0
-
-    def reset(self) -> None:
-        """Forgets the speech so far (keeps the background level)."""
-        self.parts = None
-        self.before.clear()
 
     def feed(self, block: np.ndarray) -> np.ndarray | None:
         """One block of int16 samples; returns the whole utterance when one has just ended."""
@@ -533,26 +552,23 @@ class LaptopMic:
                 with sounddevice.InputStream(samplerate=rate, channels=1, dtype="int16", blocksize=block) as mic:
                     log.warning("Voice: the laptop microphone listens for %s (stands in for the board's)", room_id)
                     self.listener.laptop_room = room_id
+                    gate = os.environ.get("VOICE_BOARD_GATE") == "1"
                     speech, started, pending = Speech(), 0.0, []
                     while display.online(room_id):
                         samples = mic.read(block)[0][:, 0]
-                        with lock:
-                            muted = time.monotonic() < muted_until.get(room_id, 0.0)
-                        if muted:   # the display is talking: that's Gleb, not a person
-                            speech.reset()
-                            continue
                         talking = speech.parts is not None
                         utterance = speech.feed(samples)
                         if not talking and speech.parts is not None:   # speech starts (with 0.5 s before it)
                             started = time.monotonic() - PRE_BLOCKS * BLOCK / RATE
                         if utterance is not None:
                             pending.append((started, time.monotonic(), utterance))
-                        # the board is the trigger: nothing it didn't hear goes to Whisper. Its reading can come a
-                        # few seconds late (Velxio runs slower than real time), so a recording waits for it a bit.
+                        # VOICE_BOARD_GATE=1 (a real board): only what the board heard too goes to recognition; its
+                        # reading may come a few seconds late, so a recording waits for it a bit. In Velxio the board
+                        # samples too little sound for that, so by default its "speech" only shows "Listening...".
                         with lock:
                             board_at = board_speech_at.get(room_id, -1e9)
                         for item in list(pending):
-                            if board_at >= item[0] - BOARD_SLACK:
+                            if not gate or board_at >= item[0] - BOARD_SLACK:
                                 pending.remove(item)
                                 self.listener.todo.put((room_id, resample(item[2], rate).tobytes()))
                             elif time.monotonic() - item[1] > BOARD_WAIT:

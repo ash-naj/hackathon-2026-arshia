@@ -14,7 +14,7 @@ ROOM = "V.1.03"
 
 @pytest.fixture(autouse=True)
 def clean():
-    for state in (voice.last, voice.heard_at, voice.waiting, voice.muted_until, display.sounds, display.selfies, display.frames):
+    for state in (voice.last, voice.heard_at, voice.waiting, display.sounds, display.selfies, display.frames):
         state.clear()
 
 
@@ -40,7 +40,7 @@ def shown():
     ("Okay Gleb, take a selfie!", {"action": "selfie"}),
     ("Okay Gleb, set a timer for ten minutes.", {"action": "break", "minutes": 10}),
     ("Okay Gleb, set a break for 15 minutes", {"action": "break", "minutes": 15}),
-    ("Hello Gleb, okay Gleb, play rain", None),     # must start with "Okay Gleb"
+    ("we were talking and okay gleb play rain", {"action": "sound", "kind": "rain"}),   # talk before it is ignored
     ("Okay Gleb, set a timer for 25 minutes", {"action": "break", "minutes": 25}),
     ("Okay Gleb, set a timer for twenty five minutes", {"action": "break", "minutes": 25}),
     ("Okay Gleb, set a timer.", {"action": "break", "minutes": None}),
@@ -79,7 +79,7 @@ def test_book_by_voice(app_env):
 
 
 def test_sound_only_while_booked(app_env):
-    assert say("Okay Gleb, play rain")["message"] == "Sounds only play while the room is booked"
+    assert say("Okay Gleb, play rain")["message"] == "Sounds only play while the room is booked. Book it first"
     assert display.sound(ROOM)["kind"] == "off"
     assert book(user(1), room=ROOM, start="2026-11-27T10:00", seats=1).status_code == 201
     assert say("Okay Gleb, play rain")["ok"] and display.sound(ROOM)["kind"] == "rain"
@@ -143,11 +143,9 @@ def test_speech_is_cut_out_like_on_the_board():
 
 
 def test_spoken_answers_never_trigger_gleb(app_env):
-    # the display says every answer out loud and the laptop microphone hears it: no wake words in it, and the
-    # microphone is muted while it talks
+    # the display says every answer out loud and the laptop microphone hears it: no answer contains the wake words
     for text in ("Okay Gleb, book the room", "Okay Gleb, set a timer", "Okay Gleb, open Instagram", "Okay Gleb"):
         assert voice.parse(say(text)["message"], NOW) == []
-    assert voice.muted_until[ROOM] > voice.time.monotonic() + 2
     assert voice.parse("Okay Gleb, reserve the room at 7 pm", NOW)[0]["action"] == "book"
 
 
@@ -202,8 +200,32 @@ def test_volume_and_help(app_env):
 
 
 @pytest.mark.skipif(not voice.VOSK_DIR.exists(), reason="Vosk model not downloaded")
-def test_vosk_hears_gleb_and_only_our_words():
+def test_vosk_hears_gleb_and_only_our_words(monkeypatch):
+    monkeypatch.setenv("VOICE_ENGINE", "vosk")
     listener = voice.Voice.__new__(voice.Voice)
     listener.load()
     assert listener.vosk is not None and "gleb" in voice.VOCAB
     assert listener.transcribe(np.zeros(voice.RATE, "<i2").tobytes()) == ""                # silence: nothing
+
+
+def test_second_wake_word_misheard_in_one_breath():
+    # live: Vosk heard the second "okay" as "give"; both commands must still run
+    assert voice.parse("okay gleb reserve room tomorrow at 10 am give gleb play some rain", NOW_14) == [
+        {"action": "book", "start": datetime(2026, 11, 28, 10, 0)}, {"action": "sound", "kind": "rain"}]
+    assert [c["action"] for c in voice.parse("okay gleb take picture us give gleb set a break for 10 minutes",
+                                             NOW_14)] == ["selfie", "break"]
+
+
+
+def test_clear_answers_for_the_shared_voice_account(app_env):
+    # live: "book at 21:30" at 21:27, then "play rain" and "book at 9 pm" got confusing answers
+    assert say("Okay Gleb, book the room at twenty want thirty")["message"] == f"Booked {ROOM}, 21:30-22:30, 1 person"
+    assert say("Okay Gleb, play some rain")["message"] == f"{ROOM} is booked from 21:30: sounds can play from then"
+    assert say("Okay Gleb, reserve the room at 9 pm")["message"] == f"{ROOM} is already booked from 21:30 to 22:30"
+    book(user(1), room=ROOM, start="2026-11-27T10:00", seats=1)
+    r = say("Okay Gleb, play some rain louder")
+    assert r["ok"] and display.sound(ROOM) == {"kind": "rain", "volume": 70}
+
+
+def test_vosk_turn_of_the_sound_means_off():
+    assert voice.parse("okay gleb turn of the sound", NOW_14) == [{"action": "sound", "kind": "off"}]
