@@ -185,6 +185,7 @@ def room_detail(room_id: str, request: Request, conn: Conn):
             "favorite": room_id in booking.favorite_ids(conn, user and user["id"]),
             "likes": booking.likes(conn, room_id),
             "about": room_info.about(conn, room_id),
+            "furniture": [kind for kind, rooms in assistant.FURNITURE.items() if room_id in rooms],
             "can_rate": bool(user) and booking.can_rate(conn, user["id"], room_id, now),
             "light": room_light.light(conn, room_id, now) if room_id == booking.BOARD_ROOM else None}
 

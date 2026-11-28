@@ -53,8 +53,8 @@ log = logging.getLogger(__name__)
 
 RATE = 16000
 BLOCK = 512                                      # 32 ms, as on the board
-SPEECH_ABOVE = 12                                # dB over the room's background = someone talks
-PRE_BLOCKS, HANG_BLOCKS, MAX_BLOCKS = 16, 25, 375   # keep 0.5 s before, end after 0.8 s quiet, max 12 s
+SPEECH_ABOVE = 9                                 # dB over the room's background = someone talks
+PRE_BLOCKS, HANG_BLOCKS, MAX_BLOCKS = 31, 25, 220   # keep 1 s before (the start of "Okay"), end after 0.8 s quiet, max 7 s
 END_AFTER = 2.0          # seconds without a chunk: the utterance is over even without the "last" flag
 MAX_SECONDS = 12         # longer utterances are cut (the board stops at 8 s)
 LISTENING_FOR = 1.5      # seconds after a chunk the display still shows "listening"
@@ -68,8 +68,8 @@ WAKE = ("ok", "okay", "okey", "o.k", "hey", "hi")
 NUMBERS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
                                       "fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
 NUMBERS.update({"thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "a": 1, "an": 1})
-SOUND_WORDS = {"rain": "rain", "rainy": "rain", "raining": "rain", "ocean": "ocean", "sea": "ocean", "waves": "ocean",
-               "beach": "ocean", "forest": "forest", "birds": "forest", "nature": "forest", "woods": "forest",
+SOUND_WORDS = {"rain": "rain", "rainy": "rain", "raining": "rain", "ring": "rain", "ocean": "ocean", "sea": "ocean",
+               "waves": "ocean", "beach": "ocean", "forest": "forest", "birds": "forest", "nature": "forest", "woods": "forest",
                "jungle": "forest", "cafe": "cafe", "café": "cafe", "coffee": "cafe", "restaurant": "cafe",
                "chatter": "cafe", "white": "white", "pink": "pink", "brown": "brown"}
 VOLUME_STEP = 20
@@ -443,7 +443,7 @@ class Voice:
             recognizer.AcceptWaveform(audio.astype("<i2").tobytes())
             return json.loads(recognizer.FinalResult())["text"].replace("[unk]", "").strip()
         # The VAD filter and the no-speech check stop Whisper from "hearing" words in silence or hiss.
-        segments, _ = self.model.transcribe(audio.astype(np.float32) / 32768.0, language="en", beam_size=5,
+        segments, _ = self.model.transcribe(audio.astype(np.float32) / 32768.0, language="en", beam_size=1,
                                             hotwords=HOTWORDS, condition_on_previous_text=False, vad_filter=True)
         return " ".join(s.text.strip() for s in segments if s.no_speech_prob < NO_SPEECH).strip()
 
@@ -470,13 +470,19 @@ class Voice:
         if ctranslate2.get_cuda_device_count() > 0:
             try:
                 self.model = WhisperModel(self.model_name, device="cuda", compute_type="float16")
-                self.transcribe(b"\0" * RATE)   # the CUDA libraries load on first use: fail here, not later
+                self.warm_up()   # the CUDA libraries load on first use: fail here, not later
                 self.device = "GPU"
                 return
             except Exception as exc:
                 log.warning("Whisper on the GPU failed (%s), using the CPU", exc)
         self.model = WhisperModel(self.model_name, device="cpu", compute_type="int8")
+        self.warm_up()
         self.device = "CPU"
+
+    def warm_up(self) -> None:
+        """One run on a second of faint noise at start, so the first real command isn't slow (~8 s: the GPU's
+        libraries and kernels load on first use). Silence wouldn't do: transcribe() drops runs of zeros."""
+        self.transcribe(np.random.default_rng(0).normal(0, 30, RATE).astype("<i2").tobytes())
 
     def work(self) -> None:
         try:
@@ -530,6 +536,9 @@ class Speech:
                 self.parts, self.quiet = list(self.before), 0
             return None
         self.parts.append(block)
+        # the background also rises slowly while someone talks: in a room full of chatter that chatter becomes the
+        # background (otherwise nothing ever ends and every recording runs to the maximum), a close voice stays above
+        self.floor = self.floor * 0.995 + db * 0.005
         self.quiet = 0 if db > self.floor + SPEECH_ABOVE - 4 else self.quiet + 1
         if self.quiet < HANG_BLOCKS and len(self.parts) < MAX_BLOCKS:
             return None
@@ -555,10 +564,12 @@ class LaptopMic:
                 time.sleep(1)
                 continue
             try:
-                rate = int(sounddevice.query_devices(kind="input")["default_samplerate"])
+                device = microphone(sounddevice)
+                rate = int(device["default_samplerate"])
                 block = rate * BLOCK // RATE
-                with sounddevice.InputStream(samplerate=rate, channels=1, dtype="int16", blocksize=block) as mic:
-                    log.warning("Voice: the laptop microphone listens for %s (stands in for the board's)", room_id)
+                with sounddevice.InputStream(device=device["index"], samplerate=rate, channels=1, dtype="int16",
+                                             blocksize=block) as mic:
+                    log.warning("Voice: the laptop microphone (%s) listens for %s", device["name"], room_id)
                     self.listener.laptop_room = room_id
                     gate = os.environ.get("VOICE_BOARD_GATE") == "1"
                     speech, started, pending = Speech(), 0.0, []
@@ -586,6 +597,17 @@ class LaptopMic:
                 time.sleep(5)
             finally:
                 self.listener.laptop_room = None
+
+
+def microphone(sounddevice) -> dict:
+    """VOICE_MIC_DEVICE (part of the name, e.g. "Brio" or "Realtek") picks the microphone, else the Windows default."""
+    wanted = os.environ.get("VOICE_MIC_DEVICE", "").strip().lower()
+    if wanted:
+        for device in sounddevice.query_devices():
+            if wanted in device["name"].lower() and device["max_input_channels"] > 0:
+                return device
+        log.warning("Voice: no microphone named like %r, using the default", wanted)
+    return sounddevice.query_devices(kind="input")
 
 
 def resample(samples: np.ndarray, rate: int) -> np.ndarray:

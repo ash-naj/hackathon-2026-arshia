@@ -21,6 +21,8 @@ uvicorn app.main:app --reload
 
 Open http://localhost:8000 and log in as `student1@edu.aau.at` / `demo` (also `student2..4`).
 API docs: http://localhost:8000/docs. The map alone: http://localhost:8000/map3d/. Tests: `python -m pytest tests`.
+For the demo, `python tools/demo_data.py` makes the site look used (ratings, booking history, the coming week,
+favourites); run it again for fresh data, `--clear` removes it.
 
 - **Website:** English and German (switch top right, in the profile menu, the footer, or press `L`; strings live in
   `web/js/i18n.js`, backend errors and room types are translated there too). Footer with AAU links (website,
@@ -46,6 +48,10 @@ API docs: http://localhost:8000/docs. The map alone: http://localhost:8000/map3d
   `uv run --with shapely python tools/campus3d/gen_campus.py`, then the walking routes with
   `uv run --with shapely --with scipy python tools/campus3d/gen_routes.py` (then restart the backend: it reads the
   bookable rooms).
+- **Furniture wishes (assistant only):** a few rooms have a sofa, a big table or cushion seats (made-up demo data in
+  `FURNITURE`, `app/assistant.py`; not shown anywhere else on the site). Ask the assistant e.g. "I want a room with a
+  comfortable sofa tomorrow at 14" or "Raum mit großem Tisch": it puts free rooms with that furniture first and says
+  "OK, booking N.1.45 for you: it has a sofa and is free when you need it"; if none is free then, it says so.
 - **Show the way:** every bookable room and lecture hall has a "Show the way" button: a blue route on the 3D map,
   drawn over everything, with a dot walking it, from the main entrance (Z, floor 1) along corridors, through the
   Aula, over the bridges and up or down the stairs to the room's door, plus distance and walking time. Rooms more
@@ -109,7 +115,8 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   `python tools/make_frame_key.py`; the same file must be in the Velxio project, and the backend reads it too (or
   `FRAME_KEY`). Without the key file the board falls back to Arshia's 96x96 person model on the board (yes/no only).
 - **Detection on the laptop:** `app/vision.py` runs **YOLO11s** (Ultralytics, COCO classes, exported to
-  `models/yolo11s_640.onnx`, onnxruntime on the CPU, ~150 ms per frame) on the newest frame only, so nothing queues
+  `models/yolo11s_640.onnx`; on Windows onnxruntime-directml runs it on the graphics card, ~40 ms per frame, else the
+  CPU, ~300 ms) on the newest frame only, so nothing queues
   up. The 320x240 frame is upscaled to 640, so small and far people are still found (12 of 12 and 32 of 32 on
   crowd test pictures, where YOLO11n at 320 found none). It counts **people** (score 0.45+) and things people forget:
   **backpack, handbag, bottle, cup, laptop, mouse, cell phone** (0.50+; suitcase, umbrella and book are left out because a

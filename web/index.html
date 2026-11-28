@@ -5,11 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google" content="notranslate">
   <title>Campus Booking System</title>
-  <script>
-    try {
-      document.documentElement.dataset.mode = localStorage.getItem("roomv-mode") || "auto";
-    } catch {}
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
@@ -47,6 +42,7 @@
     <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z"/></symbol>
     <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.8 6.2.8-4.5 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.8z"/></symbol>
     <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+    <symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
     <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="ic-hourglass" viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3v3l4 6-4 6v3M16 3v3l-4 6 4 6v3"/></symbol>
     <symbol id="ic-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></symbol>
@@ -105,12 +101,10 @@
             <button type="button" class="menu-item" id="menu-mine"><svg class="ic" aria-hidden="true"><use href="#ic-cal"/></svg><span data-i18n="my_bookings">My bookings</span><span class="count" id="menu-mine-count">0</span></button>
             <button type="button" class="menu-item" id="menu-notes"><svg class="ic" aria-hidden="true"><use href="#ic-bell"/></svg><span data-i18n="notes">Notifications</span><span class="count" id="menu-notes-count">0</span></button>
           </div>
-          <div class="menu-label" data-i18n="mode">Mode</div>
-          <div class="segmented" id="modes">
-            <button type="button" data-mode="auto" data-i18n="mode_auto">Auto</button>
-            <button type="button" data-mode="light" data-i18n="mode_light">Light</button>
-            <button type="button" data-mode="dark" data-i18n="mode_dark">Dark</button>
-          </div>
+          <button type="button" class="menu-label menu-fold" id="menu-favs-fold" aria-expanded="true" aria-controls="menu-favs">
+            <span data-i18n="favorites">Favourite rooms</span><span class="fold-n" id="menu-favs-n"></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg>
+          </button>
+          <div class="menu-favs" id="menu-favs"></div>
           <div class="menu-label" data-i18n="language">Language</div>
           <div class="segmented lang-switch" id="menu-lang"></div>
           <button class="btn" id="logout" type="button" data-i18n="logout">Log out</button>
@@ -146,6 +140,7 @@
             <button class="nav-sm m-next" type="button" data-i18n-aria="next_month">›</button>
           </div>
           <div class="grid7 m-grid"></div>
+          <p class="path-hint"><span>1</span><span data-i18n="hint_day">Pick a day</span></p>
         </div>
         <div class="cal-time">
           <div class="cal-row"><span class="lbl" data-i18n="when">When</span><button class="anytime" type="button" data-i18n="any_time">Any time</button></div>
@@ -153,7 +148,10 @@
             <div class="time"><button type="button" class="t-dn" data-i18n-aria="earlier">‹</button><output class="t-out"></output><button type="button" class="t-up" data-i18n-aria="later">›</button></div>
           </div>
           <div class="cal-row"><span class="lbl" data-i18n="for">For</span><div class="durs"></div></div>
+          <p class="path-hint"><span>2</span><span data-i18n="hint_time">Any time, or pick when and how long</span></p>
         </div>
+        <!-- Short description of the room card you hover or tap (app.js wireCalRoom) -->
+        <div class="cal-room" id="cal-room" aria-live="polite"></div>
       </div>
 
       <div class="picker-head">
@@ -166,15 +164,17 @@
         <button class="arrow next" type="button" data-i18n-aria="next_rooms"><svg class="icon"><use href="#i-next"/></svg></button>
       </div>
       <div class="dots"></div>
+      <p class="path-hint center"><span>3</span><span data-i18n="hint_rooms">Tap a room to see it on the map and book it</span></p>
     </section>
   </main>
 
   <footer class="site-footer" id="footer"></footer>
 
-  <!-- Roomie, the room assistant: a small tile in the corner that opens a little panel (app/assistant.py) -->
+
+  <!-- Gleb, the room assistant: a small tile in the corner that opens a little panel (app/assistant.py) -->
   <div class="ask-dock">
-    <section class="assistant" id="assistant" hidden aria-label="Roomie">
-      <div class="ask-head"><b>Roomie</b><span class="muted small" data-i18n="ask_aria">Ask the room assistant</span>
+    <section class="assistant" id="assistant" hidden aria-label="Gleb">
+      <div class="ask-head"><b>Gleb</b><span class="muted small" data-i18n="ask_aria">Ask the room assistant</span>
         <button class="ask-x" type="button" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button></div>
       <form class="ask-form" id="ask-form">
         <input id="ask-input" type="text" maxlength="300" autocomplete="off" data-i18n-ph="ask_ph" data-i18n-aria="ask_aria">
@@ -183,8 +183,8 @@
       <div class="ask-examples" id="ask-examples"></div>
       <div class="ask-answer" id="ask-answer" aria-live="polite" hidden></div>
     </section>
-    <button class="ask-fab" id="ask-fab" type="button" aria-label="Ask Roomie" aria-expanded="false">
-      <span class="fab-tile" aria-hidden="true">r.</span>
+    <button class="ask-fab" id="ask-fab" type="button" aria-label="Ask Gleb" aria-expanded="false">
+      <span class="fab-tile" aria-hidden="true">g.</span>
     </button>
   </div>
 
