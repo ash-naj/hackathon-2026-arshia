@@ -71,9 +71,19 @@ API docs: http://localhost:8000/docs. The map alone: http://localhost:8000/map3d
   window (Edge or Chrome) that acts as its touch display: book-a-room QR, soundscapes, selfie QR (your webcam),
   take a break, SOS (simulated police call), a break reminder every 45 min and a fire-alarm alert for deaf students
   (from the alarm's sound); a sideways-scrolling row of big buttons sized for the E84 kit's 4.3" 800x480 screen
-  (`web/display.html`, API in `docs/PLAN.md`, "Room display"). It closes when the board stops. Chrome somewhere else:
+  (`web/display.html`, API in `docs/PLAN.md`, "Room display"). It closes when the board stops. **On another device**
+  (Velxio needs this laptop's camera): with the tunnel running the window opens on the public address, so close it
+  and open the same display elsewhere with its link (window menu > Copy URL, the backend log, or `display_url.txt`);
+  the link keeps working after restarts (token in `display_token.txt`). Chrome somewhere else:
   set `DISPLAY_BROWSER`. Without the board: `$env:DISPLAY_TOKEN='dev-display'`, start the backend, open
   http://localhost:8000/display.html?room=Z.1.04&token=dev-display.
+- **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
+  selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
+  the trigger (it notices someone talking); the laptop's microphone records the sentence (Velxio's simulated one loses
+  most of the sound; a real board streams its own with `SEND_SPEECH 1`); Whisper turns it into text; the display shows
+  and says the answer (`app/voice.py`, commands in `docs/PLAN.md`). The model (~460 MB) downloads on the first
+  start. On an NVIDIA GPU it takes ~0.3 s per command after `pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"`;
+  without it, ~3 s on the CPU.
 - **Public website:** `python tools/tunnel.py` (backend running) prints a public `https://...trycloudflare.com`
   address for phones and the jury; the display's QR codes use it. New address on every start. Needs `cloudflared`
   (`winget install --id Cloudflare.cloudflared`). Anyone with the link can use the site and the demo accounts.
