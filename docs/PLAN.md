@@ -193,7 +193,8 @@ scrolls sideways like a list (finger, mouse drag, wheel, the arrows or the arrow
 wraps around or jumps). First the room card (300 px wide: Free / Not booked / Booked / On break, people, booked
 until, minutes to the next break reminder). "Booked" means a booking is running now (private or shared); "Not booked"
 means people are in the room but nobody booked it (the backend's `partial` covers both, so the display decides by
-`bookings_now`, never shows "Shared"). Then Book (only while the room isn't booked), Break, Sounds and Selfie (236x338 px each, about 28x40 mm
+`bookings_now`, never shows "Shared"). Then Book (only while the room isn't booked), Break, Sounds, Selfie, Board and
+Exam mode (236x338 px each, about 28x40 mm
 on the 4.3" panel; the third one peeks in at the edge so it's clear the row scrolls). Sounds only works while the room
 is booked: otherwise the card is greyed out ("Only while the room is booked", "Book first"), and a playing sound
 stops and its screen closes when the booking ends. Browsers keep audio paused until the page is touched: any touch
@@ -208,8 +209,25 @@ the website), screen-reader labels, reduced motion respected. SOS is always top 
 shows "Calling the police (133)…" for a few seconds, then "Police called" until someone presses "End emergency".
 Selfie: this computer's webcam (preview mirrored, photo not), else the board camera's frame. Sounds are synthesised
 in the page (Web Audio), no files; the café is murmuring voices, cups and spoons and the coffee machine.
+- **Capture the board:** like the selfie, but with the computer's second webcam (the one aimed at the board; or the
+  camera whose name contains `?boardcam=<text>`), 1280x720 and not mirrored so the writing reads normally; with only
+  one camera it uses that one and says so. Same upload and QR code as the selfie (`POST .../selfie` with the image,
+  deleted after 10 min).
+- **Exam mode:** pick 15-300 minutes, then the time left fills the screen (H:MM:SS, a progress bar, "ends at 16:30";
+  amber in the last 10 minutes, red "Time is up. Please put your pens down." at the end). Kept in the display only
+  (`localStorage`, survives a reload); ending it needs a 1.5 s press. No break reminder and no voice commands during
+  an exam; the fire alarm and SOS still work.
 
 Shown without a button:
+- **Voice commands ("Jarvis, ..."):** "book the room", "take a selfie", "take a picture of the board", "start a
+  break", "play rain / ocean / forest / café / white / pink / brown noise", "stop the sound", "exam mode" (German
+  too: "Raum buchen", "Selfie", "Foto von der Tafel", "Pause", "Regen", "Klang aus", "Prüfungsmodus"). A command
+  shows a popup like the fire alarm, closes the open screen and then does it (selfie and board start their 3-2-1 by
+  themselves); anything else shows the list of commands. In the end product the board recognises the commands itself
+  (keyword spotting on its NPU); in this preview the browser does it **on this device** (Chrome's on-device speech
+  recognition, which downloads its language pack once). Without it voice commands stay off, unless `?voice=cloud`
+  allows the browser's online speech service (audio then leaves the computer). A small microphone in the top bar
+  shows when it listens.
 - **Break reminder** ("Time for a break": stand up, stretch, drink some water) every 45 minutes while people study in
   the room (people seen or a booking running, not during a break): full screen for 60 s, tap anywhere to close early.
   `?water=<minutes>` changes the interval.

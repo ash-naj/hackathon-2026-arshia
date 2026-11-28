@@ -12,7 +12,10 @@
   Shown without a button: a break-and-water reminder every 45 minutes of study, and a fire-alarm alert for deaf
   students when the microphone hears a smoke alarm's beeps (~3 kHz, three in a row). Sound is analysed in the page and
   never recorded or sent.
-  URL options: room, token, water=<minutes> (default 45), demo=1 (keys W = break reminder, F = fire alarm test).
+  Also: capture the board (the second webcam), exam mode (a big timer) and voice commands ("Jarvis, ...").
+  URL options: room, token, water=<minutes> (default 45), boardcam=<part of the camera's name>, voice=cloud (allow the
+  browser's online speech service when on-device recognition is missing), demo=1 (keys W = break reminder, F = fire
+  alarm test).
   API: docs/PLAN.md, "Room display".
 -->
 <style>
@@ -119,7 +122,7 @@
   /* selfie */
   .cam { width: 380px; height: 285px; background: #222; position: relative; overflow: hidden; flex: none; align-self: center; border: 1px solid var(--line); }
   .cam video, .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .cam video { transform: scaleX(-1); }
+  .cam video.mirror { transform: scaleX(-1); }   /* selfie preview like a mirror; the board camera isn't mirrored */
   .cam .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: bold; color: #fff; text-shadow: 0 2px 20px #000; }
   .cam .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .4s; }
   .cam .flash.go { opacity: 1; transition: none; }
@@ -129,7 +132,7 @@
   .numeral { font-size: 110px; font-weight: bold; line-height: 1; color: var(--aau-dark); font-variant-numeric: tabular-nums; }
 
   /* emergency */
-  .modal { position: absolute; inset: 0; background: rgb(0 0 0 / 60%); display: grid; place-items: center; z-index: 10; }
+  .modal { position: absolute; inset: 0; background: rgb(0 0 0 / 60%); display: grid; place-items: center; z-index: 12; }
   .mcard { width: 600px; background: var(--white); border: 1px solid var(--line); border-top: 6px solid var(--sos); padding: 20px 26px 24px; display: flex; flex-direction: column; gap: 10px; }
   .mcard .kicker { color: var(--sos); display: flex; align-items: center; gap: 8px; }
   .mcard h2 { margin: 0; font-size: 32px; line-height: 1.1; }
@@ -138,7 +141,29 @@
   .btn.danger { background: var(--sos); color: #fff; }
   .pulse { animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .45; } }
-  .banner { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: var(--sos); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: bold; z-index: 5; }
+  .banner { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; background: var(--sos); color: #fff; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: bold; z-index: 10; }
+
+  /* exam running: white screen, the time left very large */
+  .exam { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; background: var(--white); z-index: 7;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+  .examTime { font-size: 150px; font-weight: bold; line-height: 1; color: var(--aau-dark); font-variant-numeric: tabular-nums; }
+  .examTime.soon { color: #a15c00; } .examTime.over { color: var(--sos); }
+  .examBar { width: 640px; height: 12px; background: var(--line-soft); }
+  .examBar i { display: block; height: 100%; background: var(--aau); }
+  .hold { position: relative; overflow: hidden; width: 300px; height: 54px; border: 1px solid var(--line); background: var(--white);
+          color: var(--aau); font-size: 18px; font-weight: bold; margin-top: 6px; }
+  .hold .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--head-bg); }
+  .hold .txt { position: relative; }
+
+  /* voice command popup ("Jarvis, ...") */
+  .voice { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; background: var(--aau); color: #fff; z-index: 9;
+           display: flex; align-items: center; gap: 34px; padding: 0 56px; }
+  .voice .ic { font-size: 120px; flex: none; color: #d7e8f1; }
+  .voice .ic svg { stroke-width: 1.5; }
+  .voice .label { color: #e7f2f8; }
+  .voice .heard { font-size: 22px; margin: 8px 0 10px; color: #e7f2f8; }
+  .voice h2 { font-size: 44px; line-height: 1.05; margin: 0; }
+  .voice .help { font-size: 18px; line-height: 1.45; margin: 12px 0 0; max-width: 500px; }
 
   /* break reminder (no button: shows by itself, tap anywhere or wait to close) */
   .remind { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; background: var(--aau-dark); color: #fff; z-index: 8;
@@ -151,7 +176,7 @@
   @keyframes shrink { from { width: 100%; } to { width: 0; } }
 
   /* fire alarm (from the alarm's sound): big, bilingual, slow pulse (1 Hz, well under the 3 flashes/s seizure limit) */
-  .fire { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; z-index: 9; color: #fff; display: grid;
+  .fire { position: absolute; top: 64px; left: 0; right: 0; bottom: 0; z-index: 11; color: #fff; display: grid;
           grid-template-columns: 160px 1fr; align-items: center; gap: 24px; padding: 0 40px; animation: fire 1s steps(1) infinite; }
   @keyframes fire { 0% { background: #b71c1c; } 50% { background: #7f1010; } }
   .fire .bell { font-size: 140px; }
@@ -178,6 +203,7 @@
     <span class="vr"></span>
     <span class="roomid" id="label">Room</span>
     <span class="ear hidden" id="ear" role="img"></span>
+    <span class="ear hidden" id="mic" role="img"></span>
     <div class="when" aria-hidden="true"><b id="clock">--:--</b><span id="date"></span></div>
     <button class="langbtn" id="lang"></button>
     <button class="sos" id="sos"></button>
@@ -222,7 +248,7 @@
     <div class="sheet-head"><button class="back" data-back></button><h2 id="h-selfie" data-t="selfie_title"></h2></div>
     <div class="sheet-body">
       <div class="cam" id="cam">
-        <video id="video" autoplay playsinline muted></video>
+        <video id="video" class="mirror" autoplay playsinline muted></video>
         <img id="shot" class="hidden" alt="">
         <div class="camnote hidden" id="camNote"></div>
         <div class="count hidden" id="count" aria-live="assertive"></div>
@@ -239,6 +265,57 @@
           <button class="btn line" style="flex:1;height:56px" id="retake"></button>
           <button class="btn blue" style="flex:1;height:56px" data-back data-t="done"></button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- capture the board (the device's second webcam) -->
+  <section class="sheet hidden" id="sheet-board" aria-labelledby="h-board">
+    <div class="sheet-head"><button class="back" data-back></button><h2 id="h-board" data-t="board_title"></h2></div>
+    <div class="sheet-body">
+      <div class="cam">
+        <video id="boardVideo" autoplay playsinline muted></video>
+        <img id="boardShot" class="hidden" alt="">
+        <div class="camnote hidden" id="boardNote"></div>
+        <div class="count hidden" id="boardCount" aria-live="assertive"></div>
+        <div class="flash" id="boardFlash"></div>
+      </div>
+      <div class="col box" id="boardCtrl" style="justify-content:space-between">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <p class="lead" data-t="board_lead"></p>
+          <p class="small hidden" id="boardOne" data-t="board_one"></p>
+        </div>
+        <button class="btn blue" style="height:72px" id="boardShoot"></button>
+      </div>
+      <div class="col box hidden" id="boardDone" style="align-items:center;gap:10px;padding:14px 16px">
+        <div class="qr" style="width:170px;height:170px;padding:8px" id="boardQr"></div>
+        <p class="small" style="text-align:center;color:var(--text)" id="boardExp"></p>
+        <div style="display:flex;gap:10px;width:100%;margin-top:auto">
+          <button class="btn line" style="flex:1;height:56px" id="boardRetake"></button>
+          <button class="btn blue" style="flex:1;height:56px" data-back data-t="done"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- exam mode: choose the length -->
+  <section class="sheet hidden" id="sheet-exam" aria-labelledby="h-exam">
+    <div class="sheet-head"><button class="back" data-back></button><h2 id="h-exam" data-t="exam_title"></h2></div>
+    <div class="sheet-body">
+      <div class="box" style="width:330px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+        <div class="numeral" id="eMin" aria-live="polite"></div>
+        <div style="display:flex;gap:14px;align-items:center">
+          <button class="sq" style="width:70px;height:70px;font-size:32px" id="eDown">−</button>
+          <span class="label" style="width:100px;text-align:center" data-t="minutes_label"></span>
+          <button class="sq" style="width:70px;height:70px;font-size:32px" id="eUp">+</button>
+        </div>
+      </div>
+      <div class="col box" style="justify-content:space-between">
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <p class="lead" data-t="exam_lead"></p>
+          <p class="small" id="eEnds"></p>
+        </div>
+        <button class="btn blue" id="eStart"></button>
       </div>
     </div>
   </section>
@@ -273,6 +350,26 @@
       </div>
     </div>
   </section>
+
+  <!-- exam running: the time left, big; ending needs a long press -->
+  <div class="exam hidden" id="exam" role="timer" aria-live="off">
+    <span class="label" id="examLabel"></span>
+    <div class="examTime" id="examTime"></div>
+    <div class="examBar" aria-hidden="true"><i id="examFill"></i></div>
+    <p class="lead" id="examNote"></p>
+    <button class="hold" id="examEnd"><span class="fill" id="examEndFill"></span><span class="txt" id="examEndTxt"></span></button>
+  </div>
+
+  <!-- voice command (shows by itself when someone says "Jarvis, ...") -->
+  <div class="voice hidden" id="voice" role="alert">
+    <div class="ic" id="voiceIcon"></div>
+    <div>
+      <span class="label" id="voiceKicker">Jarvis</span>
+      <p class="heard" id="voiceHeard"></p>
+      <h2 id="voiceAction"></h2>
+      <p class="help hidden" id="voiceHelp"></p>
+    </div>
+  </div>
 
   <!-- break reminder (shows by itself) -->
   <div class="remind hidden" id="remind" role="status" aria-live="polite">
@@ -341,6 +438,20 @@
       t_sound_locked: "Only while the room is booked.", book_first: "Book first",
       t_selfie: "Selfie", t_selfie_p: "Group photo, download by QR code.",
       t_break: "Break", t_break_p: "Step out and keep the room.", t_break_on: "{m} min left.",
+      t_board: "Board", t_board_p: "Photo of the board, download by QR code.",
+      t_exam: "Exam mode", t_exam_p: "A big timer showing the time left.", t_exam_on: "Running: {m} min left.",
+      board_title: "Capture the board", board_lead: "Uses the camera that faces the board. The photo is taken three seconds after you press the button.",
+      board_shoot: "Capture the board", board_one: "Only one camera found: using it.",
+      exam_title: "Exam mode", exam_lead: "Students see the time left in large numbers. Ending the exam needs a long press, so nobody ends it by accident.",
+      exam_start: "Start the exam", exam_ends: "Ends at {t}", exam_label: "Exam · ends at {t}", exam_left: "Time left",
+      exam_over: "Time is up. Please put your pens down.", exam_hold: "Hold to end the exam",
+      mic: "Voice commands: say \"Jarvis\" and what you want. Speech is recognised on this device.",
+      mic_cloud: "Voice commands: say \"Jarvis\" and what you want. Uses the browser's online speech service.",
+      v_book: "Opening Book room…", v_booked: "This room is already booked.", v_board: "Capturing the board…",
+      v_selfie: "Taking a selfie…", v_break: "Opening Take a break…", v_exam: "Opening Exam mode…", v_sound: "Opening Sounds…",
+      v_play: "Playing {s}…", v_stop: "Sound off.", v_locked: "Sounds only work while the room is booked.",
+      v_what: "Sorry, I didn't get that.",
+      v_help: "Try: \"Jarvis, book the room\", \"Jarvis, take a selfie\", \"Jarvis, take a picture of the board\", \"Jarvis, start a break\", \"Jarvis, play rain\", \"Jarvis, stop the sound\", \"Jarvis, exam mode\".",
       book_title: "Book this room", book_lead: "Point your phone camera at the code. It opens this room on the booking website.",
       book_now_label: "Right now", book_free: "Free", book_until: "Booked until {t}",
       sound_title: "Soundscapes", playing: "Playing", vol_down: "Quieter", vol_up: "Louder",
@@ -378,6 +489,20 @@
       t_sound_locked: "Nur während der Raum gebucht ist.", book_first: "Erst buchen",
       t_selfie: "Selfie", t_selfie_p: "Gruppenfoto per QR-Code laden.",
       t_break: "Pause", t_break_p: "Kurz raus, Raum behalten.", t_break_on: "Noch {m} Min.",
+      t_board: "Tafel", t_board_p: "Foto der Tafel per QR-Code laden.",
+      t_exam: "Prüfungsmodus", t_exam_p: "Großer Timer mit der restlichen Zeit.", t_exam_on: "Läuft: noch {m} Min.",
+      board_title: "Tafel fotografieren", board_lead: "Nutzt die Kamera, die auf die Tafel zeigt. Das Foto wird drei Sekunden nach dem Drücken gemacht.",
+      board_shoot: "Tafel fotografieren", board_one: "Nur eine Kamera gefunden: sie wird benutzt.",
+      exam_title: "Prüfungsmodus", exam_lead: "Die Studierenden sehen die restliche Zeit in großen Zahlen. Beenden geht nur mit langem Drücken, damit es niemand versehentlich beendet.",
+      exam_start: "Prüfung starten", exam_ends: "Endet um {t}", exam_label: "Prüfung · endet um {t}", exam_left: "Restzeit",
+      exam_over: "Die Zeit ist um. Bitte Stifte weglegen.", exam_hold: "Gedrückt halten zum Beenden",
+      mic: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Die Sprache wird auf diesem Gerät erkannt.",
+      mic_cloud: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Nutzt den Online-Sprachdienst des Browsers.",
+      v_book: "Raum buchen wird geöffnet…", v_booked: "Dieser Raum ist schon gebucht.", v_board: "Die Tafel wird fotografiert…",
+      v_selfie: "Selfie wird gemacht…", v_break: "Pause wird geöffnet…", v_exam: "Prüfungsmodus wird geöffnet…", v_sound: "Klänge werden geöffnet…",
+      v_play: "{s} läuft…", v_stop: "Klang aus.", v_locked: "Klänge gibt es nur, während der Raum gebucht ist.",
+      v_what: "Das habe ich nicht verstanden.",
+      v_help: "Zum Beispiel: \"Jarvis, Raum buchen\", \"Jarvis, Selfie\", \"Jarvis, Foto von der Tafel\", \"Jarvis, Pause\", \"Jarvis, Regen\", \"Jarvis, Klang aus\", \"Jarvis, Prüfungsmodus\".",
       book_title: "Raum buchen", book_lead: "Handykamera auf den Code richten. Er öffnet diesen Raum auf der Buchungsseite.",
       book_now_label: "Gerade", book_free: "Frei", book_until: "Gebucht bis {t}",
       sound_title: "Klangwelten", playing: "Läuft", vol_down: "Leiser", vol_up: "Lauter",
@@ -428,7 +553,10 @@
     white: '<path d="M3 12h2l2-6 3 12 3-9 2 6 2-3h4"/>', pink: '<path d="M3 12h2l2-4 3 8 3-6 2 4 2-2h4"/>',
     brown: '<path d="M3 12c3-4 5 4 9 0s6 4 9 0"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
-    lock: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+    lock: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    board: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20l4-4 4 4M7 8h6M7 11h9"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/>'
   };
   const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const $ = (id) => document.getElementById(id);
@@ -507,7 +635,7 @@
   // (The backend's "partial" also covers people sitting in a room nobody booked, so the status alone can't decide.)
   const ITEMS = [
     { id: "room", icon: "door" }, { id: "book", icon: "qr" }, { id: "break", icon: "coffee" },
-    { id: "sound", icon: "music" }, { id: "selfie", icon: "camera" }
+    { id: "sound", icon: "music" }, { id: "selfie", icon: "camera" }, { id: "board", icon: "board" }, { id: "exam", icon: "timer" }
   ];
   const roomBooked = () => !!S && (S.bookings_now || []).length > 0;
   const roomFree = () => !!S && !roomBooked() && !["closed", "unbookable"].includes(S.status);
@@ -544,6 +672,7 @@
     if (it.id === "sound" && !roomBooked()) { p = t("t_sound_locked"); open = `${ic("lock")} ${t("book_first")}`; }
     const brk = breakUntil();
     if (it.id === "break" && brk) p = t("t_break_on", { m: Math.ceil((brk - new Date()) / 60000) });
+    if (it.id === "exam" && examEnd()) p = t("t_exam_on", { m: Math.max(0, Math.ceil((examEnd() - Date.now()) / 60000)) });
     return `<div class="hd">${ic(it.icon)}<span>${t("t_" + it.id)}</span></div>
       <div class="bd"><span class="big">${ic(it.icon)}</span><h2>${t("t_" + it.id)}</h2><p>${p}</p><span class="open">${open}</span></div>`;
   }
@@ -609,12 +738,13 @@
     $("home").dataset.last = id;
     $("home").classList.add("hidden");
     $("sheet-" + id).classList.remove("hidden");
-    if (id === "selfie") camStart();
     $("sheet-" + id).querySelector("[data-back]").focus();
+    if (id === "exam") renderExamSetup();
+    return shooters[id] ? shooters[id].start() : Promise.resolve();   // a camera sheet resolves once its camera runs
   }
   function closeSheet() {
     if (!openSheet) return;
-    if (openSheet === "selfie") { selfieReset(); camStop(); }
+    if (shooters[openSheet]) { shooters[openSheet].reset(); shooters[openSheet].stop(); }
     $("sheet-" + openSheet).classList.add("hidden");
     $("home").classList.remove("hidden");
     openSheet = null;
@@ -781,61 +911,88 @@
   $("volDown").addEventListener("click", () => vol(-10));
   $("volUp").addEventListener("click", () => vol(10));
 
-  /* ---------- selfie (this computer's webcam; the board camera if there is none) ---------- */
-  const video = $("video");
-  let stream = null, countdownT = 0, useBoardCam = false;
-  async function camStart() {
-    useBoardCam = false;
-    $("camNote").textContent = t("cam_starting"); $("camNote").classList.remove("hidden");
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
-      if (openSheet !== "selfie") { camStop(); return; }
-      video.srcObject = stream; video.classList.remove("hidden"); $("camNote").classList.add("hidden");
-    } catch {
-      useBoardCam = true; video.classList.add("hidden");
-      $("camNote").textContent = t("cam_none");
+  /* ---------- cameras: the selfie (this computer's webcam) and the board (its second webcam) ----------
+     Both: live preview, 3-2-1, photo uploaded (POST .../selfie with the image, kept 10 min), QR code to download it.
+     No webcam at all: the board camera's newest frame (backend). Board: the second camera the browser lists, or the one
+     whose name contains ?boardcam=<text>; with only one camera it uses that one and says so. */
+  const BOARD_CAM = (params.get("boardcam") || "").toLowerCase();
+  function Shooter(sheet, ids, { board = false } = {}) {
+    const el = (k) => $(ids[k]), video = el("video");
+    let stream = null, timer = 0, noCam = false;
+    async function open() {
+      const size = board ? { width: 1280, height: 720 } : { width: 640, height: 480 };   // the board needs legible text
+      let s = await navigator.mediaDevices.getUserMedia({ video: size, audio: false });
+      if (!board) return s;
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      const want = BOARD_CAM ? cams.find((c) => c.label.toLowerCase().includes(BOARD_CAM)) : cams[1];
+      el("one").classList.toggle("hidden", cams.length > 1);
+      if (!want || s.getVideoTracks()[0].getSettings().deviceId === want.deviceId) return s;
+      s.getTracks().forEach((tr) => tr.stop());
+      return navigator.mediaDevices.getUserMedia({ video: { ...size, deviceId: { exact: want.deviceId } }, audio: false });
     }
-  }
-  function camStop() {
-    if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
-    video.srcObject = null;
-  }
-  function selfieReset() {
-    clearInterval(countdownT); countdownT = 0;
-    $("count").classList.add("hidden"); $("shot").classList.add("hidden");
-    $("selfieCtrl").classList.remove("hidden"); $("selfieDone").classList.add("hidden");
-    if (stream) video.classList.remove("hidden");
-  }
-  $("shoot").addEventListener("click", () => {
-    if (countdownT) return;
-    let n = 3; const c = $("count"); c.textContent = n; c.classList.remove("hidden");
-    countdownT = setInterval(() => {
-      n--; if (n > 0) { c.textContent = n; return; }
-      clearInterval(countdownT); countdownT = 0; c.classList.add("hidden"); takeSelfie();
-    }, 1000);
-  });
-  async function takeSelfie() {
-    const fl = $("flash"); fl.classList.add("go"); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove("go")));
-    let body;
-    if (!useBoardCam && stream) {
-      const cv = document.createElement("canvas"); cv.width = video.videoWidth || 640; cv.height = video.videoHeight || 480;
-      // the live preview is mirrored like a mirror; the photo itself isn't, so text in it reads normally
-      cv.getContext("2d").drawImage(video, 0, 0, cv.width, cv.height);
-      const data = cv.toDataURL("image/jpeg", 0.85);
-      $("shot").src = data; $("shot").classList.remove("hidden"); video.classList.add("hidden");
-      body = { image: data.split(",")[1] };
+    async function start() {
+      noCam = false;
+      el("note").textContent = t("cam_starting"); el("note").classList.remove("hidden");
+      try {
+        stream = await open();
+        if (openSheet !== sheet) { stop(); return; }
+        video.srcObject = stream; video.classList.remove("hidden"); el("note").classList.add("hidden");
+      } catch {
+        noCam = true; video.classList.add("hidden");
+        el("note").textContent = t("cam_none");
+      }
     }
-    try {
-      const r = await api("POST", "/selfie", body);
-      $("selfieQr").innerHTML = r.qr_svg;   // SVG made by our own backend (segno)
-      $("selfieExp").textContent = t("selfie_exp", { t: hhmm(parseLocal(r.expires_at)) });
-      $("selfieCtrl").classList.add("hidden"); $("selfieDone").classList.remove("hidden");
-    } catch (e) {
-      toast(t("selfie_fail", { e: errText(e) }));
-      selfieReset();
+    function stop() {
+      if (stream) { stream.getTracks().forEach((tr) => tr.stop()); stream = null; }
+      video.srcObject = null;
     }
+    function reset() {
+      clearInterval(timer); timer = 0;
+      el("count").classList.add("hidden"); el("shot").classList.add("hidden");
+      el("ctrl").classList.remove("hidden"); el("done").classList.add("hidden");
+      if (stream) video.classList.remove("hidden");
+    }
+    function shoot() {
+      if (timer) return;
+      let n = 3; const c = el("count"); c.textContent = n; c.classList.remove("hidden");
+      timer = setInterval(() => {
+        n--; if (n > 0) { c.textContent = n; return; }
+        clearInterval(timer); timer = 0; c.classList.add("hidden"); take();
+      }, 1000);
+    }
+    async function take() {
+      const fl = el("flash"); fl.classList.add("go"); requestAnimationFrame(() => requestAnimationFrame(() => fl.classList.remove("go")));
+      let body;
+      if (!noCam && stream) {
+        const cv = document.createElement("canvas"); cv.width = video.videoWidth || 640; cv.height = video.videoHeight || 480;
+        // a mirrored preview is like a mirror; the photo itself isn't, so text in it reads normally
+        cv.getContext("2d").drawImage(video, 0, 0, cv.width, cv.height);
+        const data = cv.toDataURL("image/jpeg", board ? 0.9 : 0.85);
+        el("shot").src = data; el("shot").classList.remove("hidden"); video.classList.add("hidden");
+        body = { image: data.split(",")[1] };
+      }
+      try {
+        const r = await api("POST", "/selfie", body);
+        el("qr").innerHTML = r.qr_svg;   // SVG made by our own backend (segno)
+        el("exp").textContent = t("selfie_exp", { t: hhmm(parseLocal(r.expires_at)) });
+        el("ctrl").classList.add("hidden"); el("done").classList.remove("hidden");
+      } catch (e) {
+        toast(t("selfie_fail", { e: errText(e) }));
+        reset();
+      }
+    }
+    el("shoot").addEventListener("click", shoot);
+    el("retake").addEventListener("click", reset);
+    return { start, stop, reset, shoot, get counting() { return !!timer; } };
   }
-  $("retake").addEventListener("click", selfieReset);
+  const shooters = {
+    selfie: Shooter("selfie", { video: "video", shot: "shot", note: "camNote", count: "count", flash: "flash", ctrl: "selfieCtrl",
+                                done: "selfieDone", qr: "selfieQr", exp: "selfieExp", shoot: "shoot", retake: "retake" }),
+    board: Shooter("board", { video: "boardVideo", shot: "boardShot", note: "boardNote", count: "boardCount", flash: "boardFlash",
+                              ctrl: "boardCtrl", done: "boardDone", qr: "boardQr", exp: "boardExp", shoot: "boardShoot",
+                              retake: "boardRetake", one: "boardOne" }, { board: true })
+  };
+  const counting = () => Object.values(shooters).some((s) => s.counting);
 
   /* ---------- break ---------- */
   let breakMinutes = 15;
@@ -868,10 +1025,148 @@
   }
   setInterval(() => { if (openSheet === "break") renderBreak(); }, 1000);
 
+  /* ---------- exam mode: pick the length, then the time left fills the screen ----------
+     Kept in this display only (localStorage, so a reload or a reopened window keeps the running exam).
+     Ending it needs a 1.5 s press, so a student can't end it by a quick tap. */
+  const EXAM_KEY = "roomv-exam-" + ROOM, EXAM_MIN = 15, EXAM_MAX = 300, EXAM_STEP = 15;
+  let examMinutes = 90, holdT = 0;
+  const examState = () => { try { return JSON.parse(localStorage.getItem(EXAM_KEY) || "null"); } catch { return null; } };
+  const examEnd = () => { const e = examState(); return e ? e.end : null; };
+  function renderExamSetup() {
+    $("eMin").textContent = examMinutes;
+    $("eEnds").textContent = t("exam_ends", { t: hhmm(new Date(Date.now() + examMinutes * 60000)) });
+    $("eDown").disabled = examMinutes <= EXAM_MIN; $("eUp").disabled = examMinutes >= EXAM_MAX;
+  }
+  $("eDown").addEventListener("click", () => { examMinutes = Math.max(EXAM_MIN, examMinutes - EXAM_STEP); renderExamSetup(); });
+  $("eUp").addEventListener("click", () => { examMinutes = Math.min(EXAM_MAX, examMinutes + EXAM_STEP); renderExamSetup(); });
+  $("eStart").addEventListener("click", () => {
+    const now = Date.now();
+    try { localStorage.setItem(EXAM_KEY, JSON.stringify({ start: now, end: now + examMinutes * 60000 })); } catch {}
+    closeSheet(); renderExam();
+  });
+  function renderExam() {
+    const e = examState();
+    $("exam").classList.toggle("hidden", !e);
+    if (!e) return;
+    const left = Math.max(0, Math.round((e.end - Date.now()) / 1000));
+    const h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
+    $("examTime").textContent = h ? `${h}:${pad2(m)}:${pad2(s)}` : `${pad2(m)}:${pad2(s)}`;
+    $("examTime").classList.toggle("soon", left > 0 && left <= 600);
+    $("examTime").classList.toggle("over", left === 0);
+    $("examFill").style.width = (100 * left / Math.max(1, (e.end - e.start) / 1000)) + "%";
+    $("examLabel").textContent = t("exam_label", { t: hhmm(new Date(e.end)) });
+    $("examNote").textContent = left ? t("exam_left") : t("exam_over");
+  }
+  setInterval(renderExam, 250);
+  const endHold = () => { clearTimeout(holdT); holdT = 0; $("examEndFill").style.transition = "none"; $("examEndFill").style.width = "0"; };
+  $("examEnd").addEventListener("pointerdown", () => {
+    $("examEndFill").style.transition = "width 1.5s linear"; $("examEndFill").style.width = "100%";
+    holdT = setTimeout(() => { try { localStorage.removeItem(EXAM_KEY); } catch {} endHold(); renderExam(); renderRing(); }, 1500);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("examEnd").addEventListener(ev, () => { if (holdT) endHold(); }));
+  $("examEnd").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !holdT && !e.repeat) $("examEnd").dispatchEvent(new PointerEvent("pointerdown")); });
+  $("examEnd").addEventListener("keyup", () => { if (holdT) endHold(); });
+
+  /* ---------- voice commands: "Jarvis, ..." ----------
+     The board will do this itself in the end product (keyword spotting on its NPU). In this preview the browser
+     recognises speech, on this device only: Chrome's on-device recognition. Without it, voice commands stay off,
+     unless ?voice=cloud allows the browser's online service. A heard command shows a popup (like the fire alarm),
+     closes whatever screen was open and then does the job. Ignored during an exam, a fire alarm or the SOS dialog. */
+  const VOICE_CLOUD = params.get("voice") === "cloud";
+  const WAKE = /\b(jarvis|jarvi|jervis|javis|jarvas|tschawis)\b[\s,.:!]*/i;
+  const VOICE_ACTIONS = [
+    { re: /\b(board|whiteboard|blackboard|tafel)\b/, run: () => voiceOpen("board", "v_board", true) },
+    { re: /\b(selfie|photo of us|picture of us|group (photo|picture)|gruppenfoto)\b/, run: () => voiceOpen("selfie", "v_selfie", true) },
+    { re: /\b(book|reserve|buchen|reservieren)\b/, run: () => roomFree() ? voiceOpen("book", "v_book") : voiceSay("v_booked") },
+    { re: /\b(exam|prüfung|klausur)\b/, run: () => voiceOpen("exam", "v_exam") },
+    { re: /\b(stop|off|silence|quiet|aus|stille)\b/, run: () => { setSound({ kind: "off", volume: sound.volume }); voiceSay("v_stop"); } },
+    { re: /\b(rain|regen|ocean|sea|meer|forest|wald|caf[eé]|white|weiß|pink|rosa|brown|braun)\b/, run: (txt) => voicePlay(txt) },
+    { re: /\b(break|pause)\b/, run: () => voiceOpen("break", "v_break") },
+    { re: /\b(sound|sounds|music|musik|klang|klänge)\b/, run: () => roomBooked() ? voiceOpen("sound", "v_sound") : voiceSay("v_locked") }
+  ];
+  const SOUND_WORDS = { rain: "rain", regen: "rain", ocean: "ocean", sea: "ocean", meer: "ocean", forest: "forest", wald: "forest",
+                        cafe: "cafe", "café": "cafe", white: "white", "weiß": "white", pink: "pink", rosa: "pink", brown: "brown", braun: "brown" };
+  let voiceT = 0;
+  function voicePopup(heard, actionKey, vars, help = false) {
+    if (openSheet) closeSheet();                                   // the popup leaves whatever screen was open
+    $("remind").classList.add("hidden");
+    $("voiceHeard").textContent = heard ? `“${heard}”` : "";
+    $("voiceAction").textContent = t(actionKey, vars);
+    $("voiceHelp").textContent = t("v_help"); $("voiceHelp").classList.toggle("hidden", !help);
+    $("voice").classList.remove("hidden");
+    clearTimeout(voiceT); voiceT = setTimeout(() => $("voice").classList.add("hidden"), help ? 6000 : 1800);
+  }
+  let heardText = "";
+  const voiceSay = (key, vars) => voicePopup(heardText, key, vars);
+  function voiceOpen(id, key, shoot = false) {
+    voicePopup(heardText, key);
+    setTimeout(async () => {
+      $("voice").classList.add("hidden");
+      await openCard(id);
+      if (shoot) shooters[id].shoot();
+    }, 1500);
+  }
+  function voicePlay(txt) {
+    if (!roomBooked()) return voiceSay("v_locked");
+    const word = Object.keys(SOUND_WORDS).find((w) => new RegExp(`\\b${w}\\b`).test(txt));
+    const kind = SOUND_WORDS[word];
+    setSound({ kind, volume: sound.volume });
+    voiceSay("v_play", { s: t("s_" + kind) });
+  }
+  function onSpeech(transcript) {
+    const wake = transcript.match(WAKE);
+    if (!wake) return false;                                       // not for us: say "Jarvis" first
+    if (examEnd() || Alarm.active || !$("sosAsk").classList.contains("hidden") || !$("sosOpen").classList.contains("hidden")) return false;
+    heardText = transcript.trim();
+    const cmd = transcript.slice(wake.index + wake[0].length).toLowerCase();
+    const act = VOICE_ACTIONS.find((a) => a.re.test(cmd));
+    if (act) act.run(cmd); else voicePopup(heardText, "v_what", {}, true);
+    return true;
+  }
+  const Voice = (() => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let rec = null, mode = "off", want = false;
+    const code = () => (lang === "de" ? "de-AT" : "en-US");
+    async function onDevice() {   // Chrome's on-device speech recognition (downloads its language pack once)
+      try {
+        if (SR.available) {
+          const opts = { langs: [code()], processLocally: true };
+          let a = await SR.available(opts);
+          if (a === "downloadable" || a === "downloading") { await SR.install(opts); a = await SR.available(opts); }
+          return a === "available";
+        }
+      } catch {}
+      return false;
+    }
+    async function start() {
+      stop();
+      if (!SR) return show();
+      const local = await onDevice();
+      if (!local && !VOICE_CLOUD) return show();
+      mode = local ? "device" : "cloud"; want = true;
+      rec = new SR();
+      rec.lang = code(); rec.continuous = true; rec.interimResults = false;
+      if (local) rec.processLocally = true;
+      rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) onSpeech(e.results[i][0].transcript); };
+      rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed" || e.error === "language-not-supported") { want = false; mode = "off"; show(); } };
+      rec.onend = () => { if (want) setTimeout(() => { try { rec.start(); } catch {} }, 400); };   // keep listening
+      try { rec.start(); } catch { mode = "off"; }
+      show();
+    }
+    function stop() { want = false; if (rec) { try { rec.abort(); } catch {} rec = null; } mode = "off"; }
+    function show() {
+      $("mic").classList.toggle("hidden", mode === "off");
+      $("mic").innerHTML = ic("mic");
+      $("mic").title = t(mode === "cloud" ? "mic_cloud" : "mic"); $("mic").setAttribute("aria-label", $("mic").title);
+    }
+    return { start, show, get mode() { return mode; } };
+  })();
+
   /* ---------- break reminder: every WATER_MIN minutes while people study here ---------- */
   let studySince = null, lastRemind = null, remindHideT = 0;
   function studyTick() {
-    const studying = S && !breakUntil() && ((S.people || 0) > 0 || (S.bookings_now || []).length > 0);
+    // no reminder during a break or an exam (the exam timer must stay on screen)
+    const studying = S && !breakUntil() && !examEnd() && ((S.people || 0) > 0 || (S.bookings_now || []).length > 0);
     const now = Date.now();
     if (!studying) { studySince = null; lastRemind = null; }
     else if (studySince === null) { studySince = now; lastRemind = now; }
@@ -988,6 +1283,13 @@
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
     $("shoot").innerHTML = ic("camera") + t("shoot");
     $("retake").textContent = t("retake");
+    $("boardShoot").innerHTML = ic("board") + t("board_shoot");
+    $("boardRetake").textContent = t("retake");
+    $("eStart").innerHTML = t("exam_start") + ic("arrow");
+    $("eDown").setAttribute("aria-label", t("minus")); $("eUp").setAttribute("aria-label", t("plus"));
+    $("examEndTxt").textContent = t("exam_hold"); $("examEnd").setAttribute("aria-label", t("exam_hold"));
+    $("voiceIcon").innerHTML = ic("mic");
+    renderExamSetup(); renderExam(); Voice.show();
     $("bStart").innerHTML = t("start_break") + ic("arrow");
     $("bMore").textContent = t("more5"); $("bBack").innerHTML = ic("check") + t("im_back");
     $("bDown").setAttribute("aria-label", t("minus")); $("bUp").setAttribute("aria-label", t("plus"));
@@ -1001,6 +1303,7 @@
     lang = lang === "en" ? "de" : "en";
     try { localStorage.setItem("roomv-lang", lang); } catch {}
     applyText();
+    if (Voice.mode !== "off") Voice.start();   // listen in the new language
   });
 
   /* ---------- keyboard ---------- */
@@ -1013,11 +1316,11 @@
     if (DEMO && (e.key === "f" || e.key === "F")) { Alarm.raise(); setTimeout(() => Alarm.clear(), 15000); }
   });
 
-  /* ---------- back home (room card in the middle) after 90 s without a touch ---------- */
+  /* ---------- back home (room card first) after 90 s without a touch ---------- */
   let lastTouch = Date.now();
   ["pointerdown", "keydown"].forEach((ev) => addEventListener(ev, () => { lastTouch = Date.now(); }, true));
   setInterval(() => {
-    if (Date.now() - lastTouch < IDLE_MS || countdownT || !$("sosAsk").classList.contains("hidden")) return;
+    if (Date.now() - lastTouch < IDLE_MS || counting() || !$("sosAsk").classList.contains("hidden")) return;
     if (openSheet) closeSheet();
     strip.scrollTo({ left: 0, behavior: "smooth" });
     lastTouch = Date.now();
@@ -1027,7 +1330,9 @@
   applyText();
   poll(); setInterval(poll, 1500);
   Alarm.start();
-  window.roomDisplay = { showReminder, Alarm, Synth, scrollByCards };   // for demos and tests
+  Voice.start();
+  renderExam();
+  window.roomDisplay = { showReminder, Alarm, Synth, scrollByCards, voice: onSpeech, Voice };   // for demos and tests
 })();
 </script>
 </body>
