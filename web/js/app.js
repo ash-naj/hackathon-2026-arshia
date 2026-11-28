@@ -8,7 +8,8 @@ import { t, locale, people, applyStatic, langSwitch, lang, setLang } from "./i18
 import { renderFooter } from "./footer.js";
 
 const POLL_MS = 1000;            // map + room list: board changes show up within a second
-const SLOT_REFRESH_TICKS = 30;  // the picker reloads every room's slots every 30 s
+const SLOT_REFRESH_TICKS = 30;
+const NIGHT_START = "22:00", NIGHT_END = "07:00";   // slots in between fold away in the room panel  // the picker reloads every room's slots every 30 s
 const DAY_LIMIT = 4;
 const HORIZON_DAYS = 14;
 const STATUS = { free: t("st_free"), partial: t("st_partial"), full: t("st_full"), ghost: t("st_ghost"), closed: t("st_closed"),
@@ -639,6 +640,7 @@ function renderSheetHead() {
         <span class="meta"><svg class="icon"><use href="#i-users"/></svg>${esc(occupancyText(r))}</span>
         <span class="meta"><svg class="icon"><use href="#i-sound"/></svg>${r.board && !r.live ? "— dB" : `${r.noise_db.toFixed(0)} dB · ${esc(t(`noise_${r.noise_class}`))}`}</span>
       </div>
+      ${roomFeatures(r)}
     </div>
     <div class="sheet-tools">
       ${favButton(r)}
@@ -653,6 +655,33 @@ function renderSheetHead() {
   const ghost = r.status === "ghost" && r.ghost_release_at
     ? `<div class="ghost-alert" style="margin-top:8px">${t("ghost_room", { t: esc(r.ghost_release_at.slice(11, 19)) })}</div>` : "";
   $("sh-now").innerHTML = `<div class="block-title"><h3>${t("right_now")}</h3></div>${r.board ? boardCard(r) : ""}<div class="now-list">${now}</div>${sensorCheck(r)}${ghost}${ratingBox(r)}`;
+}
+
+// What the room is like (Arshia's app/room_info.py, `about` on GET /api/rooms/{id}): its features as one quiet line.
+function roomFeatures(r) {
+  const items = (r.about?.features || []).map((f) => f[lang] ?? f.en);
+  return items.length ? `<p class="room-kit">${items.map(esc).join(" · ")}</p>` : "";
+}
+
+// Beside the calendar: a short description of the room card you hover or tap (the room's `about`, loaded once)
+function wireCalRoom() {
+  const box = $("cal-room");
+  const details = new Map();
+  let shown = null;
+  const show = async (e) => {
+    const id = e.target.closest(".pick")?.dataset.room;
+    const r = id && id !== shown && state.rooms.find((x) => x.id === id);
+    if (!r) return;
+    shown = id;
+    if (!details.has(id)) details.set(id, api.room(id).catch(() => null));
+    const about = (await details.get(id))?.about;
+    if (shown !== id) return;
+    box.innerHTML = `<div class="cal-room-in"><b>${esc(r.label || r.id)}</b> <span class="muted">${esc(r.label ? `${r.id} · ${r.name}` : r.name)}</span>
+      ${about ? `<p class="cal-room-text">${esc(about.description[lang] ?? about.description.en)}</p>` : `<p class="muted small">${esc(t("seats_n", { n: r.capacity }))}</p>`}
+      ${roomFeatures({ about })}</div>`;
+  };
+  $("picker").querySelector(".picks").addEventListener("mouseover", show);
+  $("picker").querySelector(".picks").addEventListener("click", show);
 }
 
 // ---------- "Show the way": walking route on the 3D map ----------
@@ -799,8 +828,16 @@ function renderSlots(popIndex) {
   const note = past === sh.slots.length
     ? `<p class="muted small" style="grid-column:1/-1">${t("day_over")}</p>`
     : past ? `<p class="muted small" style="grid-column:1/-1;margin:0 0 4px">${t("earlier_over")}</p>` : "";
-  $("sh-slots").innerHTML = note + sh.slots.map((s, i) => {
-    if (s.status === "past") return "";
+  // Night hours (22:00–07:00) fold away unless opened or part of the picked range
+  const night = (s) => s.start < NIGHT_END || s.start >= NIGHT_START;
+  const nightPicked = sh.start !== null && sh.slots.slice(sh.start, Math.max(end, sh.start + 1)).some(night);
+  const showNight = sh.showNight || nightPicked;
+  const hasNight = sh.slots.some((s) => s.status !== "past" && night(s));
+  const fold = hasNight && !nightPicked
+    ? `<button type="button" class="night-fold" data-night aria-expanded="${showNight}">${ic("moon")}
+        ${t(showNight ? "night_hide" : "night_show", { from: NIGHT_START, to: NIGHT_END })}</button>` : "";
+  $("sh-slots").innerHTML = note + fold + sh.slots.map((s, i) => {
+    if (s.status === "past" || (!showNight && night(s))) return "";
     const busy = busySlot(i);
     const inRange = i >= sh.start && i < end;
     let cls = s.status;
@@ -855,6 +892,7 @@ function renderForm() {
           ${ic("users")}<b>${t("open_share")}</b><span>${t("open_share_sub")}</span></button>
       </div>
       ${r.length && !canFull ? `<p class="hint">${t("only_share")}</p>` : ""}
+      ${sh.mode === "partial" ? `<p class="share-rule">${ic("sound")}${t("share_rule")}</p>` : ""}
     </div>
     <div class="block people-row">
       <div><span class="field-label" style="margin:0">${t("how_many")}</span><span class="hint" style="margin:0">${esc(seatHint)}</span></div>
@@ -950,6 +988,7 @@ function wireSheet() {
       return loadSheetData();
     }
     if (t.dataset.slot) return onSlot(Number(t.dataset.slot));
+    if ("night" in t.dataset) { sh.showNight = !sh.showNight; return renderSlots(); }
     if (!sh.slots) return;
     if (t.dataset.hours) { sh.hours = Number(t.dataset.hours); return update(sh.start); }
     if (t.dataset.mode) {
@@ -1487,6 +1526,7 @@ async function main() {
   wireCursorGlow();
   wireMapFull();
   wireMapTouch();
+  wireCalRoom();
   wireTopbarScroll();
   wireSearch();
   wireSheet();

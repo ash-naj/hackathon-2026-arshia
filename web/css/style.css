@@ -1052,10 +1052,11 @@ body.scrolled .menu-quick { display: grid; }
 }
 .page-no { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
-  /* Room panel: the buttons sit top right, the room details use the full width below them */
-  .sheet-head { display: block; padding: 18px 16px 14px; }
-  .sheet-head .sheet-tools { position: absolute; top: 16px; right: 14px; }
-  .sheet-title { padding-right: 170px; }
+  /* Room panel: the buttons in a row on top, the room details use the full width below them */
+  .sheet-head { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; padding: 14px 16px; }
+  .sheet-head .sheet-tools { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+  .sheet-tools .btn-sm { padding-inline: 9px; font-size: 13px; white-space: nowrap; }
+  .sheet-tools .icon-btn { width: 34px; height: 34px; flex: none; }
   .sheet-col { padding: 16px 16px 20px; }
 }
 @media (max-width: 560px) {
@@ -1101,3 +1102,39 @@ body.scrolled .menu-quick { display: grid; }
 .menu-fold .icon { width: 14px; height: 14px; margin-left: auto; transform: rotate(90deg); transition: transform .25s var(--ease); }
 .menu-fold[aria-expanded="false"] .icon { transform: rotate(0deg); }
 .menu-favs[hidden] { display: none; }
+
+/* Login page a bit smaller (the photo side keeps its full height) */
+.auth-art > *, .auth-main > * { zoom: .75; }
+.auth-art h1 { max-width: 22ch; }   /* "Rooms across the campus," on one line */
+
+/* Quiet step hints along the calendar: 1 day, 2 time, 3 room */
+.path-hint { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-size: 12px; color: var(--muted); opacity: .75; }
+.path-hint.center { justify-content: center; margin-top: 10px; }
+.path-hint > span:first-child { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--border); font-size: 10px; font-weight: 700; }
+
+/* Night hours fold in the room panel's time grid */
+.night-fold { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 2px;
+  border: 1px dashed var(--border); border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; text-align: left; }
+.night-fold:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.night-fold .ic { width: 15px; height: 15px; }
+
+/* What is in the room: one quiet line under the room facts */
+.room-kit { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+/* Beside the calendar: short description of the hovered / tapped room card */
+.cal { grid-template-columns: minmax(0, 320px) auto minmax(0, 1fr); }
+.cal-time { padding-right: 32px; }
+.cal-room { display: grid; align-content: center; padding: 20px 24px; border-left: 1.5px solid var(--border); }
+.cal-room:empty { border-left-color: transparent; }
+.cal-room b { font-size: 18px; }
+.cal-room p { margin: 4px 0 0; }
+.cal-room-text { font-size: 13.5px; line-height: 1.45; max-width: 46ch; }
+.cal-room-in { animation: rise .3s var(--ease); }
+@media (max-width: 1000px) { .cal-room { display: none; } }
+@media (min-width: 761px) and (max-width: 1000px) { .cal { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); } }
+@media (max-width: 760px) { .cal { grid-template-columns: minmax(0, 1fr); } }
+
+/* Under "Open to share": shared rooms are quiet or normal, never quiet and loud together */
+.share-rule { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.share-rule .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
