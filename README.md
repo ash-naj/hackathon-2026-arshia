@@ -46,6 +46,10 @@ API docs: http://localhost:8000/docs. The map alone: http://localhost:8000/map3d
   `uv run --with shapely python tools/campus3d/gen_campus.py`, then the walking routes with
   `uv run --with shapely --with scipy python tools/campus3d/gen_routes.py` (then restart the backend: it reads the
   bookable rooms).
+- **Furniture wishes (assistant only):** a few rooms have a sofa, a big table or cushion seats (made-up demo data in
+  `FURNITURE`, `app/assistant.py`; not shown anywhere else on the site). Ask the assistant e.g. "I want a room with a
+  comfortable sofa tomorrow at 14" or "Raum mit großem Tisch": it puts free rooms with that furniture first and says
+  "OK, booking N.1.45 for you: it has a sofa and is free when you need it"; if none is free then, it says so.
 - **Show the way:** every bookable room and lecture hall has a "Show the way" button: a blue route on the 3D map,
   drawn over everything, with a dot walking it, from the main entrance (Z, floor 1) along corridors, through the
   Aula, over the bridges and up or down the stairs to the room's door, plus distance and walking time. Rooms more
