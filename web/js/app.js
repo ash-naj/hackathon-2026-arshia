@@ -657,13 +657,14 @@ function renderSheetHead() {
   $("sh-now").innerHTML = `<div class="block-title"><h3>${t("right_now")}</h3></div>${r.board ? boardCard(r) : ""}<div class="now-list">${now}</div>${sensorCheck(r)}${ghost}${ratingBox(r)}`;
 }
 
-// What the room is like (Arshia's app/room_info.py, `about` on GET /api/rooms/{id}): its features as one quiet line.
+// The room's furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), then
+// Arshia's features once app/room_info.py is merged (`about`): one quiet line.
 function roomFeatures(r) {
-  const items = (r.about?.features || []).map((f) => f[lang] ?? f.en);
+  const items = [...(r.furniture || []).map((k) => t(`furniture_${k}`)), ...(r.about?.features || []).map((f) => f[lang] ?? f.en)];
   return items.length ? `<p class="room-kit">${items.map(esc).join(" · ")}</p>` : "";
 }
 
-// Beside the calendar: a short description of the room card you hover or tap (the room's `about`, loaded once)
+// Beside the calendar: the hovered or tapped room card's name and furniture (loaded once per room)
 function wireCalRoom() {
   const box = $("cal-room");
   const details = new Map();
@@ -674,11 +675,10 @@ function wireCalRoom() {
     if (!r) return;
     shown = id;
     if (!details.has(id)) details.set(id, api.room(id).catch(() => null));
-    const about = (await details.get(id))?.about;
+    const room = await details.get(id);
     if (shown !== id) return;
     box.innerHTML = `<div class="cal-room-in"><b>${esc(r.label || r.id)}</b> <span class="muted">${esc(r.label ? `${r.id} · ${r.name}` : r.name)}</span>
-      ${about ? `<p class="cal-room-text">${esc(about.description[lang] ?? about.description.en)}</p>` : `<p class="muted small">${esc(t("seats_n", { n: r.capacity }))}</p>`}
-      ${roomFeatures({ about })}</div>`;
+      ${room ? roomFeatures(room) : ""}</div>`;
   };
   $("picker").querySelector(".picks").addEventListener("mouseover", show);
   $("picker").querySelector(".picks").addEventListener("click", show);
