@@ -84,7 +84,7 @@ export function createPicker(root, { onOpen, onError, onDate }) {
   }
 
   function sortedCards() {
-    return state.rooms.filter((r) => state.kind === "all" || roomKind(r) === state.kind).map((room) => ({ room, st: cardState(room) })).sort((a, b) =>
+    return state.rooms.filter((r) => state.kind === "all" || buildingOf(r) === state.kind).map((room) => ({ room, st: cardState(room) })).sort((a, b) =>
       RANK[a.st.kind] - RANK[b.st.kind]
       || (b.st.hours ?? 0) - (a.st.hours ?? 0)
       || (a.st.people ?? 0) - (b.st.people ?? 0)
@@ -94,17 +94,16 @@ export function createPicker(root, { onOpen, onError, onDate }) {
 
   // ---------- Rendering ----------
 
-  // Lecture halls and seminar rooms, from the room's name or label (campus.json / app/db.py).
-  function roomKind(room) {
-    const text = `${room.name} ${room.label || ""}`.toLowerCase();
-    if (/lecture|hörsaal|horsaal|\bhs\b/.test(text)) return "lecture";
-    if (/seminar/.test(text)) return "seminar";
-    return "other";
-  }
+  // Building filter: the letter before the first dot of the room number (Z.1.04 -> Z), in campus order.
+  const BUILDING_ORDER = ["V", "N", "Z", "L", "S", "O"];
+  const buildingOf = (room) => room.id.split(".")[0];
 
   function drawKinds() {
-    $(".kinds").innerHTML = ["all", "seminar", "lecture"].map((k) =>
-      `<button type="button" class="${k === state.kind ? "on" : ""}" data-kind="${k}">${t(`kind_${k}`)}</button>`).join("");
+    const letters = [...new Set(state.rooms.map(buildingOf))]
+      .sort((a, b) => (BUILDING_ORDER.indexOf(a) + 1 || 99) - (BUILDING_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
+    $(".kinds").innerHTML = ["all", ...letters].map((k) =>
+      `<button type="button" class="${k === state.kind ? "on" : ""}" data-kind="${k}"
+        ${k === "all" ? "" : `title="${esc(t("building_n", { b: k }))}"`}>${k === "all" ? t("kind_all") : esc(k)}</button>`).join("");
   }
 
   function cardHtml({ room, st }) {
@@ -318,6 +317,7 @@ export function createPicker(root, { onOpen, onError, onDate }) {
     async setRooms(rooms) {
       const first = !state.rooms.length;
       state.rooms = rooms.filter((r) => r.bookable !== false);   // 55+ seats can't be booked: no cards for them
+      if (first) drawKinds();
       if (first || state.loadedFor !== state.date) {
         try {
           await loadSlots();

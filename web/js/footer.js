@@ -12,8 +12,8 @@ const AAU_LINKS = [
 const TEAM = [
   { name: "Thomas Shapiro", role: "f_role_board", email: "thomas.shapiro.study@gmail.com" },
   { name: "Gleb Matyushev", role: "f_role_backend", email: "glebsmailbox@gmail.com" },
-  { name: "Martha", role: "f_role_ui", email: "pobermarta.st.at@gmail.com" },
-  { name: "Arshia", role: "f_role_models", email: "" },
+  { name: "Marta Pober", role: "f_role_ui", email: "pobermarta.st.at@gmail.com" },
+  { name: "Arshia Najmaei", role: "f_role_models", email: "arshia1384400@gmail.com" },
 ];
 
 const REPO = "https://github.com/gleebmat/hackathon-2026";

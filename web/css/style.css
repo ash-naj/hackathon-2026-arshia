@@ -1,7 +1,6 @@
 /* =====================================================================
    THEME: change the look of the whole site here.
    Warm paper, ink and one blue accent. No gradients; small radii.
-   Mode: data-mode="light|dark" (profile menu; "auto" follows the system).
    ===================================================================== */
 :root {
   /* Fonts (Google Fonts, see the HTML <head>) */
@@ -52,24 +51,6 @@
   --shadow: 0 6px 18px -10px rgb(22 22 20 / 30%);
   --shadow-lg: 0 18px 40px -18px rgb(22 22 20 / 40%);
   color-scheme: light;
-}
-
-/* Dark mode (auto follows the system, or forced with data-mode="dark") */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-mode="light"]) {
-    --bg: #141412; --surface: #1c1b18; --surface-2: #24231f; --surface-3: #2f2d28; --border: #34322c;
-    --text: #f1eee6; --muted: #a39e92; --brand: #f1eee6; --brand-2: #f1eee6; --brand-ink: #161614; --accent: #7d9cff;
-    --map-1: #273044; --map-2: #10141d; --map-ink: #e9edf5;
-    --shadow: 0 8px 24px -10px rgb(0 0 0 / 70%); --shadow-lg: 0 20px 44px -16px rgb(0 0 0 / 80%);
-    color-scheme: dark;
-  }
-}
-:root[data-mode="dark"] {
-  --bg: #141412; --surface: #1c1b18; --surface-2: #24231f; --surface-3: #2f2d28; --border: #34322c;
-  --text: #f1eee6; --muted: #a39e92; --brand: #f1eee6; --brand-2: #f1eee6; --brand-ink: #161614; --accent: #7d9cff;
-  --map-1: #273044; --map-2: #10141d; --map-ink: #e9edf5;
-  --shadow: 0 8px 24px -10px rgb(0 0 0 / 70%); --shadow-lg: 0 20px 44px -16px rgb(0 0 0 / 80%);
-  color-scheme: dark;
 }
 
 /* Derived tokens: no need to edit these */
@@ -711,7 +692,6 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .fav-btn:hover .ic { transform: scale(1.15); }
 .fav-btn.on, .fav-x, .pick-fav { color: var(--full); }
 .fav-btn.on .ic, .fav-x .ic, .pick-fav { fill: currentColor; }
-.fav-n { font-variant-numeric: tabular-nums; }
 .fav-group { display: grid; gap: 10px; margin-bottom: 18px; }
 .fav-list { display: grid; gap: 8px; }
 .fav-chip { display: flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); transition: border-color var(--speed); }
@@ -810,8 +790,6 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 :root { --unbookable: #475569; }
 .pill.unbookable { background: color-mix(in srgb, var(--unbookable) 14%, transparent); color: var(--unbookable); }
 .pill.unbookable::before { display: none; }
-:root[data-mode="dark"] { --unbookable: #94a3b8; }
-@media (prefers-color-scheme: dark) { :root:not([data-mode="light"]) { --unbookable: #94a3b8; } }
 .lock-dot { background: none !important; width: auto !important; height: auto !important; font-style: normal; font-size: 10px; }
 
 .bell-btn { position: relative; padding: 9px 11px; }
@@ -833,7 +811,7 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .info-note { padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface-2); color: var(--muted); font-size: 14px; line-height: 1.45; }
 
 /* =====================================================================
-   Roomie trial: type, icons, mascot, assistant dock, map info card, filter
+   Gleb trial: type, icons, mascot, assistant dock, map info card, filter
    ===================================================================== */
 body { font-size: 15px; letter-spacing: -.003em; }
 h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id, .month-head b {
@@ -850,7 +828,7 @@ h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id,
 .note-icon .ic { width: 18px; height: 18px; }
 .legend-lock { width: 13px; height: 13px; vertical-align: -2px; margin-right: 2px; }
 
-/* Monogram tiles: cb. for the site, r. for Roomie the assistant */
+/* Monogram tiles: cb. for the site, g. for Gleb the assistant */
 .brand-tile, .fab-tile {
   display: inline-grid; place-items: center; flex: none; background: var(--accent); color: #fff;
   font: 800 15px/1 var(--font-display); letter-spacing: -.06em; border-radius: var(--radius);
@@ -911,7 +889,7 @@ h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id,
 .rating-box[open] summary::after { content: "–"; }
 .rating-body { margin-top: 8px; display: grid; gap: 4px; }
 
-/* Roomie assistant: a small drop in the corner */
+/* Gleb assistant: a small drop in the corner */
 .ask-dock { position: fixed; right: 20px; bottom: 20px; z-index: 35; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .ask-fab { padding: 0; border: 0; background: none; border-radius: var(--radius-lg); box-shadow: var(--shadow); }
 .fab-tile { width: 46px; height: 46px; font-size: 19px; border-radius: var(--radius-lg); transition: transform .3s var(--spring); }
@@ -1074,10 +1052,11 @@ body.scrolled .menu-quick { display: grid; }
 }
 .page-no { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
-  /* Room panel: the buttons sit top right, the room details use the full width below them */
-  .sheet-head { display: block; padding: 18px 16px 14px; }
-  .sheet-head .sheet-tools { position: absolute; top: 16px; right: 14px; }
-  .sheet-title { padding-right: 170px; }
+  /* Room panel: the buttons in a row on top, the room details use the full width below them */
+  .sheet-head { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 0; padding: 14px 16px; }
+  .sheet-head .sheet-tools { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
+  .sheet-tools .btn-sm { padding-inline: 9px; font-size: 13px; white-space: nowrap; }
+  .sheet-tools .icon-btn { width: 34px; height: 34px; flex: none; }
   .sheet-col { padding: 16px 16px 20px; }
 }
 @media (max-width: 560px) {
@@ -1096,6 +1075,69 @@ body.scrolled .menu-quick { display: grid; }
 .machine-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; vertical-align: 1px; }
 .machine-dot.coffee { background: #23a55a; }
 .machine-dot.vending { background: #d63a32; }
+
+/* Favourite rooms in the account menu */
+.menu-favs { display: grid; gap: 2px; margin-bottom: 12px; max-height: 210px; overflow-y: auto; }
+.menu-favs .menu-item b { font-weight: 700; }
+.menu-favs .menu-item .muted { margin-left: auto; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-fav { display: flex; align-items: center; gap: 2px; }
+.menu-fav .menu-item { flex: 1; min-width: 0; }
+.menu-fav-heart { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--muted); cursor: pointer; transition: background var(--speed); }
+.menu-fav-heart:hover { background: var(--surface-2); }
+.menu-fav-heart .ic { width: 17px; height: 17px; fill: none; transition: transform var(--speed) var(--ease-bounce); }
+.menu-fav-heart.on { color: var(--full); }
+.menu-fav-heart.on .ic { fill: currentColor; }
+.menu-fav-heart:active .ic { transform: scale(.8); }
+.menu-favs .empty { margin: 0 0 4px; padding: 0 8px; }
+.picker { scroll-margin-top: 80px; }
+/* Login: the card keeps its top edge when Sign up adds the name field (it used to re-centre and jump) */
+.auth-main { place-items: start center; padding-top: max(64px, 12vh); }
+
+/* Favourites heading in the account menu folds the list */
+.menu-fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 0; border: 0; background: none; cursor: pointer; text-align: left; }
+.menu-fold:hover { color: var(--text); }
+.menu-fold .fold-n { min-width: 18px; padding: 0 5px; border-radius: var(--pill); background: var(--surface-2); color: var(--muted); font-size: 11px; text-align: center; letter-spacing: 0; }
+.menu-fold .fold-n:empty { display: none; }
+.menu-fold .icon { width: 14px; height: 14px; margin-left: auto; transform: rotate(90deg); transition: transform .25s var(--ease); }
+.menu-fold[aria-expanded="false"] .icon { transform: rotate(0deg); }
+.menu-favs[hidden] { display: none; }
+
+/* Login page a bit smaller (the photo side keeps its full height) */
+.auth-art > *, .auth-main > * { zoom: .75; }
+.auth-art h1 { max-width: 22ch; }   /* "Rooms across the campus," on one line */
+
+/* Quiet step hints along the calendar: 1 day, 2 time, 3 room */
+.path-hint { display: flex; align-items: center; gap: 7px; margin: 12px 0 0; font-size: 12px; color: var(--muted); opacity: .75; }
+.path-hint.center { justify-content: center; margin-top: 10px; }
+.path-hint > span:first-child { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid var(--border); font-size: 10px; font-weight: 700; }
+
+/* Night hours fold in the room panel's time grid */
+.night-fold { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 2px;
+  border: 1px dashed var(--border); border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; text-align: left; }
+.night-fold:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.night-fold .ic { width: 15px; height: 15px; }
+
+/* What is in the room: one quiet line under the room facts */
+.room-kit { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+/* Beside the calendar: short description of the hovered / tapped room card */
+.cal { grid-template-columns: minmax(0, 320px) auto minmax(0, 1fr); }
+.cal-time { padding-right: 32px; }
+.cal-room { display: grid; align-content: center; padding: 20px 24px; border-left: 1.5px solid var(--border); }
+.cal-room:empty { border-left-color: transparent; }
+.cal-room b { font-size: 18px; }
+.cal-room p { margin: 4px 0 0; }
+.cal-room-text { font-size: 13.5px; line-height: 1.45; max-width: 46ch; }
+.cal-room-in { animation: rise .3s var(--ease); }
+@media (max-width: 1000px) { .cal-room { display: none; } }
+@media (min-width: 761px) and (max-width: 1000px) { .cal { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); } }
+@media (max-width: 760px) { .cal { grid-template-columns: minmax(0, 1fr); } }
+
+/* Under "Open to share": shared rooms are quiet or normal, never quiet and loud together */
+.share-rule { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.share-rule .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
 
 /* assistant: the room it picks for a furniture wish, and the furniture a room has */
 .ask-pick { margin: 8px 0 4px; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 600;

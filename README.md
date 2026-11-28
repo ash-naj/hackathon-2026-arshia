@@ -21,6 +21,8 @@ uvicorn app.main:app --reload
 
 Open http://localhost:8000 and log in as `student1@edu.aau.at` / `demo` (also `student2..4`).
 API docs: http://localhost:8000/docs. The map alone: http://localhost:8000/map3d/. Tests: `python -m pytest tests`.
+For the demo, `python tools/demo_data.py` makes the site look used (ratings, booking history, the coming week,
+favourites); run it again for fresh data, `--clear` removes it.
 
 - **Website:** English and German (switch top right, in the profile menu, the footer, or press `L`; strings live in
   `web/js/i18n.js`, backend errors and room types are translated there too). Footer with AAU links (website,
