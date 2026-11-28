@@ -173,6 +173,23 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
 and the libraries `Chirale_TensorFlowLite` and `PubSubClient` (Library Manager). GitHub is the master copy for the
 sketch: after changing it here, paste it into Velxio and save.
 
+**Parts to add on the Velxio canvas** (once; Velxio's parts library, next to the XIAO board, then draw the wires
+from each part's pin to the board's pin):
+
+| Part (Velxio name) | Pin on the part | Pin on the XIAO | What it does |
+|---|---|---|---|
+| NeoPixel (WS2812) | DIN | **D1** | door light (room state) |
+|  | VDD | 3V3 | |
+|  | VSS | GND | |
+| NTC Temperature Sensor | OUT | **D0** | room temperature |
+|  | VCC | **3V3** (not 5V: the reading would be wrong) | |
+|  | GND | GND | |
+
+Then paste the latest `firmware/xiao_sense/sketch.ino` from `main` into Velxio, save and **Run**. Check the serial
+monitor: `light: free` (or another state) for the LED, and `"temp_c":21.0` (or similar) in each reading line for the
+thermometer; drag the sensor's temperature slider and the number (and the website's room panel) follows. D0 and D1
+are taken: buttons or other parts go on other pins (D2 and up).
+
 **The demo key is in the repo on purpose** (`firmware/xiao_sense/frame_key.h`, the same as in the Velxio project),
 so the jury and anyone who clones the repo can run board + backend right away; it may be shared. Anyone with it can
 decrypt the camera frames on the public broker, so for real use make a new key (`python tools/make_frame_key.py`),
