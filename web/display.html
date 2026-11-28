@@ -17,6 +17,8 @@
   Selfie: the board camera (the laptop webcam is that camera in Velxio, so the page doesn't open it): a live preview
   from /camera and the photo from the same frames. webcam=1 uses this device's own webcam instead (display on a phone).
   URL options: room, token, webcam=1, water=<minutes> (default 45), demo=1 (keys W = break reminder, F = fire alarm test).
+  The board's buttons (app/buttons.py) work through the backend: the cancel button mutes a false fire alarm for 2 min
+  (fire_muted_until), the room button held starts a selfie (selfie_request); their outcome shows on the voice card.
   API: docs/PLAN.md, "Room display".
 -->
 <style>
@@ -514,6 +516,20 @@
     }
     studyTick();
     renderRing(); renderBook(); renderSound(); renderBreak(); renderEmergency(); renderVoice();
+    if (S.fire_muted_until && Alarm.active) Alarm.clear();   // the board's cancel button: a false fire alarm
+    renderSelfieRequest();
+  }
+
+  /* ---------- the board's room button, held: group selfie with the usual 3 s countdown ---------- */
+  let selfieSeen = null;
+  function renderSelfieRequest() {
+    const id = S.selfie_request ? S.selfie_request.id : 0;
+    if (selfieSeen === null || id === selfieSeen) { selfieSeen = id; return; }   // (re)load: old presses don't count
+    selfieSeen = id;
+    lastTouch = Date.now();
+    if (openSheet !== "selfie") openCard("selfie");
+    else if (!$("selfieDone").classList.contains("hidden")) selfieReset();
+    setTimeout(() => { if (openSheet === "selfie" && !countdownT) $("shoot").click(); }, 1200);   // camera warms up
   }
 
   /* ---------- voice commands: the backend hears "Okay Gleb, ..."; here the answer is shown and said ---------- */
@@ -1010,7 +1026,7 @@
       if (active && now - lastTone > 20000) clear();
     }
     function raise() {
-      if (active) return;
+      if (active || (S && S.fire_muted_until)) return;   // dismissed with the board's cancel button a moment ago
       active = true;
       $("fireSrc").innerHTML = ic("ear") + t("fire_src", { t: hhmm(new Date()) });
       $("fire").classList.remove("hidden");

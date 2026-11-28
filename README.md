@@ -131,7 +131,20 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   `aau-hack26/rooms/Z.1.04/light` (on every change and every 5 s); the board subscribes and drives the LED. The XIAO's
   own orange LED (GPIO21) is on while the room is taken. The website's live card shows the same light. In Velxio:
   add a NeoPixel, wire DIN to D1, VDD to 3V3/5V and VSS to GND. Run only one backend at a time while the board runs:
-  every backend publishes the light to the same topic.
+  every backend publishes the light to the same topic. Two boards (two teammates' Velxio tabs) may run at once: each
+  gets its own MQTT client id.
+- **Buttons** (so the room works without the touch display, `app/buttons.py`): push buttons from **D0, D2, D3** to
+  GND (internal pull-ups). The board decides what a press means and publishes one word to
+  `aau-hack26/rooms/Z.1.04/button`; the backend answers `ok` (2 green flashes) or `no` (3 red flashes) on
+  `.../button/reply` and the display shows and says what happened.
+  - **D0, red SOS:** 5 presses within 4 s = emergency (simulated police call). Each press flashes the light red; on
+    the 5th the board shows SOS itself at once and repeats it until the backend confirms, so it works with a dead
+    display or a slow laptop.
+  - **D2, cancel:** hold 2 s = a falsely detected fire alarm on the display goes away; the display listens again
+    after 2 min, so a real alarm comes back. It can't end an emergency (that stays on the display).
+  - **D3, room button:** press = what the light suggests: green -> book now (walk-in, 1 h or 30 min before the next
+    booking), red/yellow/violet -> "I'm still here" (the ghost timer starts over), blue -> break over. Hold 1.5 s =
+    group selfie with the display's 3 s countdown.
 - Earlier on-board versions (face detector, COCO detector on the board, ~1 min per result in Velxio) are in the git
   history and the tag `board-v1`.
 

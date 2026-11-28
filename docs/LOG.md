@@ -192,6 +192,14 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
 - Room descriptions (28 Nov): every room has a made-up description and features ("good lighting", "sofa", ...)
   in EN/DE (`app/room_info.py`, table `room_info`), shown in the room header.
 - Rubric check, predicted score and pitch notes: `docs/RANKING.md` (with the jury's rubric PDF).
+- Door light checked in Velxio (28 Nov): NeoPixel on D1 shows the backend's words. Fixed: two simulated boards had
+  the same MQTT client id and kicked each other off the broker; the light only updated once per camera frame (light
+  and buttons now run in their own task, MQTT gets at least 60 ms per frame).
+- Board buttons (28 Nov, `app/buttons.py`): D0 SOS (5 presses), D2 cancel a false fire alarm (hold 2 s), D3 room
+  button (book now / I'm still here / break over; hold = selfie). Decided on the board, carried out by the backend,
+  shown and said on the display. 12 tests in `tests/test_buttons.py`. Tested on the Velxio board (pushbuttons on
+  D0/D2/D3 to GND) against a stand-in backend: book, still here, break over, selfie hold, cancel hold (a tap does
+  nothing), 4 SOS presses do nothing, 5 show SOS at once and repeat it until confirmed; all 8 light states shown.
 
 ---
 

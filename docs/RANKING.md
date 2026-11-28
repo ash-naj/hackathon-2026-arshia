@@ -29,8 +29,8 @@ demonstrate.**
 | 02 | Idea | 4 | 4 | The real AAU campus in 3D, walking routes, left-item detection, voice ("Okay Gleb"), fire-alarm alert for deaf students, the door light. |
 | 03 | Ease of use | 4 | 4-5 | Bilingual, search as you type, suggestions when a slot is taken, a room's state visible from the corridor (door light) and what the room is like (description and features) without opening anything. |
 | 04 | Working scenario | 4 | 4-5 | Book, sit in, leave, the room turns ghost and is released, and the LED on the board follows every step. Must be shown in the board recording. |
-| 05 | Capabilities | 3 | 4 | Camera (people, left items), microphone (noise, voice trigger), Wi-Fi/MQTT, RGB LED (room state), each with its own job. The display and speaker are a laptop window standing in for them: say so. |
-| 06 | On-board logic | 1-2 | 2-3 | The heavy recognition (YOLO, speech) runs on the laptop. **The jury told us this is OK** ("the board is kinda stupid": calculate on the laptop and send results to the board), so we won't be punished hard, but don't claim the board decides. Without the frame key, the board runs its own person model (TFLite Micro). Mention that. |
+| 05 | Capabilities | 3 | 4-5 | Camera (people, left items), microphone (noise, voice trigger), Wi-Fi/MQTT, RGB LED (room state), three buttons (SOS, cancel a false fire alarm, room button), each with its own job. The display and speaker are a laptop window standing in for them: say so. |
+| 06 | On-board logic | 1-2 | 2-3 | The heavy recognition (YOLO, speech) runs on the laptop. **The jury told us this is OK** ("the board is kinda stupid": calculate on the laptop and send results to the board), so we won't be punished hard. What the board does decide itself: what a button press means (from the light's state), the SOS (shown at once, repeated until the backend confirms, even with the laptop down), and without the frame key its own person model (TFLite Micro). Mention that. |
 
 **Prediction: about 22-24 of 30** (before the door light: about 19-21). All six parts score above 0. The weakest are
 06 (by design, agreed with the jury) and 01 (fixable in the pitch).

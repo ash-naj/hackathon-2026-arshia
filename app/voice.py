@@ -365,6 +365,14 @@ def handle(conn, room_id: str, text: str, now: datetime, base_url: str) -> dict 
     return last.get(room_id) if rests else None
 
 
+def announce(room_id: str, now: datetime, text: str, action: str, ok: bool, message: str) -> None:
+    """Something else the room did (a board button, app/buttons.py): shown and said on the display like a command."""
+    with lock:
+        n = last.get(room_id, {}).get("id", 0) + 1
+        last[room_id] = {"id": n, "at": now.isoformat(timespec="seconds"), "text": text, "action": action, "ok": ok,
+                         "message": message}
+
+
 def state(room_id: str, now: datetime) -> dict:
     """For the display: whether the board hears speech right now, and the last command (for 60 s)."""
     with lock:

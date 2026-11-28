@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from app import assistant, auth, booking, campus_sim, clock, db, display, mqtt_feed, room_info, room_light, vision, voice
+from app import assistant, auth, booking, buttons, campus_sim, clock, db, display, mqtt_feed, room_info, room_light, vision, voice
 from app.booking import ApiError
 
 WEB_DIR = db.ROOT / "web"
@@ -30,7 +30,7 @@ async def lifespan(_app: FastAPI):
         detector = vision.start(vision_reading)
         listener = voice.start(vision.frame_key(), voice_command)
         mqtt_client = mqtt_feed.start(mqtt_reading, detector.submit if detector else None,
-                                      listener.submit if listener else None)
+                                      listener.submit if listener else None, board_button)
         room_light.start(lambda topic, word: mqtt_client.publish(topic, word, retain=True))
     display.start(int(os.environ.get("PORT", "8000")))
     yield
@@ -339,7 +339,8 @@ def display_state(room_id: str, request: Request, conn: Conn):
             "sound": display.sound(room_id), "sounds": list(display.SOUNDS),
             "emergency": emergency_out(emergency) if emergency else None,
             "booking_url": booking_link(request, room_id), "voice": voice.state(room_id, now),
-            "light": room_light.light(conn, room_id, now)}
+            "light": room_light.light(conn, room_id, now), "fire_muted_until": display.fire_muted_until(room_id, now),
+            "selfie_request": buttons.selfie_request(room_id)}
 
 
 @app.get("/api/display/{room_id}/qr")
@@ -430,13 +431,7 @@ class EmergencyRequest(BaseModel):
 def display_emergency(room_id: str, body: EmergencyRequest, conn: Conn, token: DisplayToken = None):
     """SOS button (after "Are you sure?"). Simulated police call: recorded and logged, nobody is really called."""
     display_room(conn, room_id, token)
-    row = open_emergency(conn, room_id)
-    if row is None:
-        cur = conn.execute("INSERT INTO emergencies (room_id, created_at) VALUES (?, ?)",
-                           (room_id, clock.now().isoformat(timespec="seconds")))
-        row = conn.execute("SELECT * FROM emergencies WHERE id = ?", (cur.lastrowid,)).fetchone()
-        display.log.warning("EMERGENCY in %s: police (133) called (simulated)", room_id)
-    return emergency_out(row)
+    return emergency_out(buttons.open_emergency(conn, room_id, clock.now()))
 
 
 @app.delete("/api/display/{room_id}/emergency")
@@ -527,6 +522,16 @@ def voice_command(room_id: str, text: str) -> None:
     """A sentence the board's microphone heard (app/voice.py): runs it when it starts with "Okay Gleb"."""
     base = display.public_url(f"http://localhost:{os.environ.get('PORT', '8000')}")
     in_transaction(lambda conn: voice.handle(conn, room_id, text, clock.now(), base))
+
+
+def board_button(room_id: str, word: str) -> bool:
+    """A button pressed on the board (app/buttons.py, over MQTT). False (the board flashes red) if it didn't work."""
+    if word not in buttons.WORDS:
+        return False
+    done: list[bool] = []
+    if not in_transaction(lambda conn: done.append(buttons.handle(conn, room_id, word, clock.now()))):
+        return False
+    return bool(done and done[0])
 
 
 def vision_reading(room_id: str, people: int, left_items: int) -> bool:

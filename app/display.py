@@ -62,6 +62,7 @@ frames: dict[str, tuple[bytes, float]] = {}          # room -> (latest decrypted
 board_seen: dict[str, float] = {}                    # room -> time.monotonic() of the last reading with "display"
 board_started: dict[str, float] = {}                 # room -> time.monotonic() when the board (re)started
 noise_before: dict[str, float] = {}                  # room -> board noise measured while no soundscape played
+fire_muted: dict[str, datetime] = {}                 # room -> the display ignores fire alarm beeps until then
 lock = threading.Lock()
 
 
@@ -78,6 +79,18 @@ def qr_svg(data: str) -> str:
     its own (an <img> of /api/display/{room}/qr), not only pasted into a page."""
     svg = segno.make(data, error="m").svg_inline(border=2, dark="#111", light="#fff", omitsize=True)
     return svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1)
+
+
+def mute_fire(room_id: str, until: datetime) -> None:
+    """The cancel button on the board: a falsely detected fire alarm goes away until `until` (app/buttons.py)."""
+    with lock:
+        fire_muted[room_id] = until
+
+
+def fire_muted_until(room_id: str, now: datetime) -> str | None:
+    with lock:
+        until = fire_muted.get(room_id)
+    return until.isoformat(timespec="seconds") if until and until > now else None
 
 
 def sound(room_id: str) -> dict:

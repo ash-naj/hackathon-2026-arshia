@@ -21,6 +21,14 @@
 // The backend works it out from the bookings (app/room_light.py) and publishes one word to
 // aau-hack26/rooms/<room>/light every few seconds; the board picks the colour and blinks it. The XIAO's own orange LED
 // (GPIO21) is on while the room is taken. No word for 15 s (backend down) = dim white "offline".
+// Buttons (to GND, internal pull-ups), so the room works without the touch display (app/buttons.py):
+//   D0 red SOS:   5 presses within 4 s = emergency. Each press flashes the light red; on the 5th the board shows SOS
+//                 itself at once and repeats "sos" until the backend confirms it (works even if the display is dead).
+//   D2 cancel:    hold 2 s = a falsely detected fire alarm on the display goes away (muted 2 min, then it listens again).
+//   D3 room:      press = what the light suggests: green -> book now, red/yellow/violet -> "I'm still here" (the
+//                 ghost timer starts over), blue -> break over. Hold 1.5 s = group selfie (the display counts down 3 s).
+// The board publishes one word to aau-hack26/rooms/<room>/button; the backend answers "ok" (2 green flashes) or "no"
+// (3 red flashes) on .../button/reply. Light and buttons run in their own task, so a slow camera frame doesn't stall them.
 // Libraries: Chirale_TensorFlowLite, PubSubClient. Files: sketch.ino + person_model.h (+ frame_key.h).
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -52,6 +60,19 @@ const float VOTE_SCORE = 0.60;               // ... or 2 of the last 3 frames at
 const int LIGHT_PIN = 2;                     // D1: WS2812 data in
 const int USER_LED = 21;                     // the XIAO's orange LED, on when LOW
 const uint32_t LIGHT_STALE_MS = 15000;       // no word from the backend for this long = offline
+const int BTN_SOS = 1;                       // D0: red SOS button
+const int BTN_CANCEL = 3;                    // D2: cancel (false fire alarm)
+const int BTN_ROOM = 4;                      // D3: the big room button
+const int SOS_PRESSES = 5;                   // ... this many presses
+const uint32_t SOS_WINDOW_MS = 4000;         // ... within this time = emergency
+const uint32_t SOS_LOCAL_MS = 60000;         // the board shows SOS itself this long, until the backend confirms
+const uint32_t CANCEL_HOLD_MS = 2000;        // hold cancel this long
+const uint32_t SELFIE_HOLD_MS = 1500;        // hold the room button this long = selfie
+struct Button {                              // (up here: Arduino puts its function prototypes above the first function)
+  int pin;
+  bool down = false, held = false;           // debounced state; the hold action already fired
+  uint32_t changedAt = 0, downAt = 0;
+};
 
 // Seeed's camera pin map for the Sense board (same as Velxio's camera example)
 #define XCLK_GPIO_NUM 10
@@ -235,45 +256,161 @@ void micTask(void*) {
 
 WiFiClient net;
 PubSubClient mqtt(net);
-String readingsTopic, frameTopic, audioTopic, lightTopic;
+String readingsTopic, frameTopic, audioTopic, lightTopic, buttonTopic, replyTopic;
 
 // --- door light: the backend says the state, the board shows it ---
 char lightWord[12] = "";                     // free, soon, shared, busy, ghost, break, sos, closed
 uint32_t lightAt = 0;                        // millis() of the last word (0 = none yet)
+portMUX_TYPE uiMux = portMUX_INITIALIZER_UNLOCKED;   // the UI task and the MQTT callback share the fields here
+volatile uint32_t sosLocalUntil = 0;         // SOS pressed on the board: shown until the backend says "sos" (or timeout)
+uint32_t flashRgb = 0;                       // short feedback flashes over the light (button pressed, ok / no)
+int flashLeft = 0;                           // on/off halves still to show
+QueueHandle_t buttonEvents;                  // words from the UI task for loop() to publish
 
-void onMessage(char* topic, byte* payload, unsigned int len) {
-  if (lightTopic != topic) return;
-  const unsigned int n = min(len, (unsigned int)sizeof lightWord - 1);
-  char word[sizeof lightWord];
-  memcpy(word, payload, n);
-  word[n] = 0;
-  if (strcmp(word, lightWord)) Serial.printf("light: %s\n", word);
-  strcpy(lightWord, word);
-  lightAt = millis() | 1;
+void flash(uint32_t rgb, int times) {
+  portENTER_CRITICAL(&uiMux);
+  flashRgb = rgb;
+  flashLeft = times * 2;
+  portEXIT_CRITICAL(&uiMux);
 }
 
-// Colour and blink of the current state; called often (every ~20 ms while waiting), writes the LED only on a change.
+void onMessage(char* topic, byte* payload, unsigned int len) {
+  char word[sizeof lightWord];
+  const unsigned int n = min(len, (unsigned int)sizeof word - 1);
+  memcpy(word, payload, n);
+  word[n] = 0;
+  if (replyTopic == topic) {                 // the backend's answer to a button press
+    Serial.printf("button reply: %s\n", word);
+    if (!strcmp(word, "ok")) flash(0x00C000, 2);
+    else flash(0xC00000, 3);
+    return;
+  }
+  if (lightTopic != topic) return;
+  if (strcmp(word, lightWord)) Serial.printf("light: %s\n", word);
+  portENTER_CRITICAL(&uiMux);
+  strcpy(lightWord, word);
+  lightAt = millis() | 1;
+  portEXIT_CRITICAL(&uiMux);
+  if (!strcmp(word, "sos")) sosLocalUntil = 0;   // the backend has it: its "sos" takes over
+}
+
+// The current word, or "" when the backend has been quiet for LIGHT_STALE_MS (offline).
+void currentWord(char* out) {
+  portENTER_CRITICAL(&uiMux);
+  const bool fresh = lightAt && millis() - lightAt < LIGHT_STALE_MS;
+  strcpy(out, fresh ? lightWord : "");
+  portEXIT_CRITICAL(&uiMux);
+}
+
+// Colour and blink of the current state; called every 10 ms by the UI task, writes the LED only on a change.
 void showLight() {
-  static uint32_t shown = 0xFFFFFFFF;
+  static uint32_t shown = 0xFFFFFFFF, flashAt = 0;
+  char w[sizeof lightWord];
+  currentWord(w);
   uint32_t rgb = 0x101010;                   // offline: dim white
   int blinkMs = 0;
   bool taken = false;
-  if (lightAt && millis() - lightAt < LIGHT_STALE_MS) {
-    const String w = lightWord;
-    if (w == "free") rgb = 0x00C000;
-    else if (w == "soon") { rgb = 0x00C000; blinkMs = 500; }
-    else if (w == "shared") { rgb = 0xC08000; taken = true; }
-    else if (w == "busy") { rgb = 0xC00000; taken = true; }
-    else if (w == "ghost") { rgb = 0x7000C0; blinkMs = 500; taken = true; }
-    else if (w == "break") { rgb = 0x0030C0; taken = true; }
-    else if (w == "sos") { rgb = 0xFF0000; blinkMs = 150; taken = true; }
-    else rgb = 0;                            // closed (or a word this sketch doesn't know): off
-  }
+  if (sosLocalUntil && millis() < sosLocalUntil) { rgb = 0xFF0000; blinkMs = 150; taken = true; }
+  else if (!*w) {}
+  else if (!strcmp(w, "free")) rgb = 0x00C000;
+  else if (!strcmp(w, "soon")) { rgb = 0x00C000; blinkMs = 500; }
+  else if (!strcmp(w, "shared")) { rgb = 0xC08000; taken = true; }
+  else if (!strcmp(w, "busy")) { rgb = 0xC00000; taken = true; }
+  else if (!strcmp(w, "ghost")) { rgb = 0x7000C0; blinkMs = 500; taken = true; }
+  else if (!strcmp(w, "break")) { rgb = 0x0030C0; taken = true; }
+  else if (!strcmp(w, "sos")) { rgb = 0xFF0000; blinkMs = 150; taken = true; }
+  else rgb = 0;                              // closed (or a word this sketch doesn't know): off
   if (blinkMs && (millis() / blinkMs) % 2) rgb = 0;
+  portENTER_CRITICAL(&uiMux);
+  if (flashLeft > 0) {
+    if (!flashAt) flashAt = millis();
+    if (millis() - flashAt >= 120) { flashAt = millis(); flashLeft--; }
+    if (flashLeft > 0) rgb = flashLeft % 2 ? 0 : flashRgb;
+  } else {
+    flashAt = 0;
+  }
+  portEXIT_CRITICAL(&uiMux);
   digitalWrite(USER_LED, taken ? LOW : HIGH);
   if (rgb == shown) return;
   shown = rgb;
   rgbLedWrite(LIGHT_PIN, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
+}
+
+// --- buttons: decided here on the board, the backend only carries out the result ---
+Button sosBtn{BTN_SOS}, cancelBtn{BTN_CANCEL}, roomBtn{BTN_ROOM};
+
+void sendEvent(const char* word) {
+  char msg[12];
+  strncpy(msg, word, sizeof msg - 1);
+  msg[sizeof msg - 1] = 0;
+  xQueueSend(buttonEvents, msg, 0);
+}
+
+// Debounced (30 ms): returns +1 on press, -1 on release, 0 otherwise.
+int edge(Button& b) {
+  const bool raw = digitalRead(b.pin) == LOW;
+  if (raw == b.down) { b.changedAt = millis(); return 0; }
+  if (millis() - b.changedAt < 30) return 0;
+  b.down = raw;
+  b.changedAt = millis();
+  if (raw) { b.downAt = millis(); b.held = false; return 1; }
+  return -1;
+}
+
+void pollButtons() {
+  static uint32_t presses[SOS_PRESSES];
+  static int pressCount = 0;
+  // red SOS: 5 presses within 4 s
+  if (edge(sosBtn) == 1) {
+    presses[pressCount++ % SOS_PRESSES] = millis();
+    const int have = min(pressCount, SOS_PRESSES);
+    int recent = 0;
+    for (int i = 0; i < have; i++) recent += millis() - presses[i] <= SOS_WINDOW_MS;
+    Serial.printf("SOS button: %d of %d\n", recent, SOS_PRESSES);
+    if (recent >= SOS_PRESSES) {
+      pressCount = 0;
+      sosLocalUntil = millis() + SOS_LOCAL_MS;   // shown at once, whatever the backend or display do
+      sendEvent("sos");
+    } else {
+      flash(0xFF0000, 1);                    // one red blink per press: you can count to five
+    }
+  }
+  // cancel: hold 2 s
+  edge(cancelBtn);
+  if (cancelBtn.down && !cancelBtn.held && millis() - cancelBtn.downAt >= CANCEL_HOLD_MS) {
+    cancelBtn.held = true;
+    flash(0xFFFFFF, 2);
+    sendEvent("fire_off");
+  }
+  // room button: hold 1.5 s = selfie, a short press = what the light suggests
+  const int e = edge(roomBtn);
+  if (roomBtn.down && !roomBtn.held && millis() - roomBtn.downAt >= SELFIE_HOLD_MS) {
+    roomBtn.held = true;
+    flash(0xFFFFFF, 1);
+    sendEvent("selfie");
+  }
+  if (e == -1 && !roomBtn.held) {
+    char w[sizeof lightWord];
+    currentWord(w);
+    const char* action = nullptr;
+    if (!strcmp(w, "free") || !strcmp(w, "soon")) action = "book";
+    else if (!strcmp(w, "busy") || !strcmp(w, "shared") || !strcmp(w, "ghost")) action = "here";
+    else if (!strcmp(w, "break")) action = "back";
+    if (action) {
+      flash(0xFFFFFF, 1);
+      sendEvent(action);
+    } else {
+      flash(0xC00000, 3);                    // offline, closed or an emergency: nothing to do here
+    }
+  }
+}
+
+void uiTask(void*) {
+  for (;;) {
+    pollButtons();
+    showLight();
+    vTaskDelay(pdMS_TO_TICKS(10));
+  }
 }
 
 bool mqttReady() {
@@ -282,6 +419,7 @@ bool mqttReady() {
   static const String id = String("xiao-") + String((uint32_t)ESP.getEfuseMac(), HEX) + "-" + String(esp_random() & 0xFFFF, HEX);   // random part: simulated boards share one chip ID
   if (mqtt.connect(id.c_str())) {
     mqtt.subscribe(lightTopic.c_str());      // retained: the current state arrives right away
+    mqtt.subscribe(replyTopic.c_str());
     return true;
   }
   Serial.printf("MQTT connect failed (%d)\n", mqtt.state());
@@ -361,7 +499,10 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   pinMode(USER_LED, OUTPUT);
-  showLight();                               // dim white until the backend sends the room's state
+  for (int pin : {BTN_SOS, BTN_CANCEL, BTN_ROOM}) pinMode(pin, INPUT_PULLUP);
+  buttonEvents = xQueueCreate(8, 12);
+  // light + buttons every 10 ms (dim white until the backend sends the room's state)
+  xTaskCreatePinnedToCore(uiTask, "ui", 4096, nullptr, 2, nullptr, 1);
   sealed = (uint8_t*)heap_caps_malloc(SEALED_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   camOk = startCamera();
   if (camOk) Serial.printf("CAM OK (%dx%d)\n", FW, FH);
@@ -387,6 +528,8 @@ void setup() {
   frameTopic = String("aau-hack26/rooms/") + ROOM_ID + "/frame";
   audioTopic = String("aau-hack26/rooms/") + ROOM_ID + "/audio";
   lightTopic = String("aau-hack26/rooms/") + ROOM_ID + "/light";
+  buttonTopic = String("aau-hack26/rooms/") + ROOM_ID + "/button";
+  replyTopic = buttonTopic + "/reply";
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMessage);
   mqttReady();
@@ -394,11 +537,32 @@ void setup() {
 
 uint32_t lastFrame = 0, sent = 0, failed = 0;
 
+// Button words from the UI task go out here (the MQTT client isn't thread-safe). A board-side SOS is repeated
+// every 3 s until the backend's light says "sos".
+void sendButtons() {
+  static uint32_t sosSentAt = 0;
+  char word[12];
+  while (xQueueReceive(buttonEvents, word, 0) == pdTRUE) {
+    const bool ok = mqttReady() && mqtt.publish(buttonTopic.c_str(), word);
+    Serial.printf("button: %s%s\n", word, ok ? "" : " (NOT SENT: no MQTT)");
+    if (!strcmp(word, "sos")) sosSentAt = millis();
+    else if (!ok) flash(0xC00000, 3);
+  }
+  const uint32_t until = sosLocalUntil;
+  if (until && millis() < until && millis() - sosSentAt > 3000 && mqttReady()) {
+    mqtt.publish(buttonTopic.c_str(), "sos");
+    sosSentAt = millis();
+  }
+}
+
 void loop() {
-  while (millis() - lastFrame < FRAME_EVERY_MS) {   // speech goes out as soon as it is there
+  // speech goes out as soon as it is there; MQTT gets at least 60 ms per frame even when the camera is slow,
+  // so light words and button replies don't pile up
+  const uint32_t waitFrom = millis();
+  while (millis() - lastFrame < FRAME_EVERY_MS || millis() - waitFrom < 60) {
     sendSpeech();
+    sendButtons();
     mqtt.loop();
-    showLight();
     delay(20);
   }
   lastFrame = millis();
@@ -435,5 +599,5 @@ void loop() {
   if (mqttReady()) mqtt.publish(readingsTopic.c_str(), json.c_str());
   Serial.println(json);
   mqtt.loop();
-  showLight();
+  sendButtons();
 }

@@ -4,6 +4,7 @@ and the backend subscribes, so the laptop never has to be reachable from the int
 Topic: aau-hack26/rooms/<room_id>/readings   Payload: the same JSON as POST /api/readings.
 Topic: aau-hack26/rooms/<room_id>/frame      Payload: an encrypted camera JPEG (app/vision.py).
 Topic: aau-hack26/rooms/<room_id>/audio      Payload: encrypted speech from the microphone (app/voice.py).
+Topic: aau-hack26/rooms/<room_id>/button     Payload: a button word (app/buttons.py); answered on .../button/reply.
 Settings: MQTT_HOST (default broker.hivemq.com), MQTT_PORT (1883), MQTT_TOPIC (aau-hack26/rooms/+/readings),
 MQTT_FRAME_TOPIC (aau-hack26/rooms/+/frame), MQTT_AUDIO_TOPIC (aau-hack26/rooms/+/audio);
 MQTT_FEED=0 turns it off (tests). The broker is public, so anyone can publish there: fine for a demo, use a private
@@ -21,12 +22,14 @@ log = logging.getLogger(__name__)
 
 
 def start(handle: Callable[[dict], None], frame: Callable[[str, bytes], None] | None = None,
-          audio: Callable[[str, bytes], None] | None = None) -> mqtt.Client:
+          audio: Callable[[str, bytes], None] | None = None,
+          button: Callable[[str, str], bool] | None = None) -> mqtt.Client:
     host = os.environ.get("MQTT_HOST", "broker.hivemq.com")
     port = int(os.environ.get("MQTT_PORT", "1883"))
     topic = os.environ.get("MQTT_TOPIC", "aau-hack26/rooms/+/readings")
     frame_topic = os.environ.get("MQTT_FRAME_TOPIC", "aau-hack26/rooms/+/frame")
     audio_topic = os.environ.get("MQTT_AUDIO_TOPIC", "aau-hack26/rooms/+/audio")
+    button_topic = os.environ.get("MQTT_BUTTON_TOPIC", "aau-hack26/rooms/+/button")
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 
     def on_connect(c, _userdata, _flags, reason_code, _props):
@@ -36,6 +39,8 @@ def start(handle: Callable[[dict], None], frame: Callable[[str, bytes], None] | 
             c.subscribe(frame_topic)
         if audio:
             c.subscribe(audio_topic)
+        if button:
+            c.subscribe(button_topic)
 
     def on_message(_c, _userdata, msg):
         if msg.retain:
@@ -45,6 +50,14 @@ def start(handle: Callable[[dict], None], frame: Callable[[str, bytes], None] | 
             return
         if audio and mqtt.topic_matches_sub(audio_topic, msg.topic):
             audio(msg.topic.split("/")[-2], msg.payload)
+            return
+        if button and mqtt.topic_matches_sub(button_topic, msg.topic):
+            try:
+                ok = button(msg.topic.split("/")[-2], msg.payload.decode("ascii", "replace").strip())
+            except Exception:  # a bad press must never stop the subscriber
+                log.exception("MQTT button on %s failed", msg.topic)
+                ok = False
+            _c.publish(msg.topic + "/reply", "ok" if ok else "no")
             return
         try:
             data = json.loads(msg.payload)
