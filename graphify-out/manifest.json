@@ -6,9 +6,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1795895773.596679,
-    "seen": 1795895940.2972946,
-    "ast_hash": "5dd1ba998e407198f86bc91f44bb71dd",
+    "mtime": 1795901195.9855604,
+    "seen": 1795901273.2618377,
+    "ast_hash": "12a058252a7ee58e1c7c7df6539e4f49",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "docs/LOG.md": {
-    "mtime": 1795895773.596679,
-    "seen": 1795895940.2972977,
-    "ast_hash": "0b358cfa5082ad847873437bc448dc45",
+    "mtime": 1795902249.6124594,
+    "seen": 1795902389.8979976,
+    "ast_hash": "0392b5ace205e24d99efb580f43ba919",
     "semantic_hash": ""
   },
   "docs/PLAN.md": {
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "web/js/app.js": {
-    "mtime": 1795895773.6209183,
-    "seen": 1795895940.2972572,
-    "ast_hash": "af064504af2727eba782f37b87e6941b",
+    "mtime": 1795902482.6255648,
+    "seen": 1795902551.037155,
+    "ast_hash": "0c6f75eb870b4d07a3dfe95b3199b221",
     "semantic_hash": ""
   },
   "web/js/plan2d.js": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "web/index.html": {
-    "mtime": 1795896200.5550303,
-    "seen": 1795896231.5341492,
-    "ast_hash": "e806830de84d1d9297fb0363b43371a3",
+    "mtime": 1795899536.4590323,
+    "seen": 1795899647.0411508,
+    "ast_hash": "1bb515aeaad0eb14ddf0d7cc6055f59e",
     "semantic_hash": ""
   },
   "web/login.html": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "web/js/picker.js": {
-    "mtime": 1795884922.8066008,
-    "seen": 1795895940.2972677,
-    "ast_hash": "87d305eade69ae96bd2a03a002327bcd",
+    "mtime": 1795901453.2676768,
+    "seen": 1795901571.6169112,
+    "ast_hash": "e1d9f56111478b788664f3b666c6073e",
     "semantic_hash": ""
   },
   "tools/campus3d/gen_campus.py": {
@@ -186,15 +186,15 @@
     "semantic_hash": ""
   },
   "web/js/footer.js": {
-    "mtime": 1795871617.865556,
-    "seen": 1795895940.2972605,
-    "ast_hash": "438814b8698a8f911b9e9155124bcda4",
+    "mtime": 1795900859.5947914,
+    "seen": 1795900870.9477654,
+    "ast_hash": "b6be83761f4755660e01ce0c3f0776af",
     "semantic_hash": ""
   },
   "web/js/i18n.js": {
-    "mtime": 1795896200.410318,
-    "seen": 1795896231.534082,
-    "ast_hash": "689539d191c55cbedc7e4af951ccaf1b",
+    "mtime": 1795902482.6245668,
+    "seen": 1795902551.037162,
+    "ast_hash": "8ffde7903e29606fb41b6d07928626a7",
     "semantic_hash": ""
   },
   "web/img/login.jpg": {
@@ -309,6 +309,12 @@
     "mtime": 1795895773.6209183,
     "seen": 1795895940.29722,
     "ast_hash": "5e6d82b398fea0613039844af79a8402",
+    "semantic_hash": ""
+  },
+  "tools/demo_data.py": {
+    "mtime": 1795901128.4321785,
+    "seen": 1795901273.2618117,
+    "ast_hash": "7cb547fe168f89bf3026c212c4b3576f",
     "semantic_hash": ""
   }
 }
