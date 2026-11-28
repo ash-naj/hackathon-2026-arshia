@@ -189,13 +189,22 @@ def test_quiet_and_loud_dont_mix(app_env):
     assert book(a, purpose="quiet_study").status_code == 201
     r = book(b, purpose="gaming")
     assert r.status_code == 409 and "Quiet and loud" in r.json()["error"]
-    assert book(b, purpose="group_study").status_code == 201
+    r = book(b, purpose="group_study")   # group work talks too: quiet study shares only with quiet study
+    assert r.status_code == 409 and "only shares a room with quiet study" in r.json()["error"]
+    assert book(b, purpose="quiet_study").status_code == 201
+
+
+def test_quiet_study_never_joins_a_talking_room(app_env):
+    a, b = user(1), user(2)
+    assert book(a, purpose="group_study").status_code == 201
+    r = book(b, purpose="quiet_study")
+    assert r.status_code == 409 and "only shares a room with quiet study" in r.json()["error"]
+    assert book(b, purpose="meeting").status_code == 201   # talking with talking is fine
 
 
 def test_quiet_study_refused_in_noisy_room(app_env):
     a, b = user(1), user(2)
-    book(a, room="V.1.02", start="2026-11-27T10:00", purpose="meeting")
-    reading(a, "V.1.02", people=3, noise_db=55)
+    reading(a, "V.1.02", people=3, noise_db=55)   # people talking there without a booking
     r = book(b, room="V.1.02", start="2026-11-27T10:00", purpose="quiet_study")
     assert r.status_code == 409 and "too noisy" in r.json()["error"]
 

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS emergencies (
     resolved_at TEXT);
 CREATE TABLE IF NOT EXISTS room_info (
     room_id TEXT PRIMARY KEY REFERENCES rooms(id), description_en TEXT NOT NULL, description_de TEXT NOT NULL,
-    features TEXT NOT NULL);
+    features TEXT NOT NULL, generated INTEGER NOT NULL DEFAULT 1);
 CREATE INDEX IF NOT EXISTS bookings_room_time ON bookings (room_id, status, start);
 CREATE INDEX IF NOT EXISTS bookings_user_time ON bookings (user_id, status, start);
 """
@@ -45,10 +45,10 @@ CREATE INDEX IF NOT EXISTS bookings_user_time ON bookings (user_id, status, star
 READINGS = """
 CREATE TABLE IF NOT EXISTS readings (
     room_id TEXT PRIMARY KEY REFERENCES rooms(id), noise_db REAL, noise_at TEXT, people INTEGER, people_at TEXT,
-    empty_since TEXT, left_items INTEGER, counted INTEGER)
+    empty_since TEXT, left_items INTEGER, counted INTEGER, temp_c REAL, temp_at TEXT)
 """
 READINGS_COLUMNS = {"room_id", "noise_db", "noise_at", "people", "people_at", "empty_since", "left_items",
-                    "counted"}
+                    "counted", "temp_c", "temp_at"}
 
 # Fallback when the map data is missing (the tests use it): building V floor 1, real numbers and names from
 # campusplan.aau.at, made-up capacities.
@@ -88,10 +88,15 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
-def load_rooms() -> list[dict]:
+def load_campus() -> dict | None:
+    """The 3D map's data (web/map3d/campus.json), or None without it (the tests)."""
+    return json.loads(CAMPUS_JSON.read_text(encoding="utf-8")) if CAMPUS_JSON.exists() else None
+
+
+def load_rooms(campus: dict | None = None) -> list[dict]:
     """Every bookable room of the 3D map (web/map3d/campus.json), so the map, search and bookings always match."""
-    if CAMPUS_JSON.exists():
-        campus = json.loads(CAMPUS_JSON.read_text(encoding="utf-8"))
+    campus = campus or load_campus()
+    if campus:
         rooms = [r for b in campus["buildings"] for r in b["rooms"] if r.get("bookable")]
     else:
         rooms = [{**r, "floor": 1} for r in DEFAULT_ROOMS]
@@ -113,6 +118,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE rooms ADD COLUMN label TEXT")
     if "break_until" not in columns(conn, "bookings"):
         conn.execute("ALTER TABLE bookings ADD COLUMN break_until TEXT")
+    if "generated" not in columns(conn, "room_info"):   # rows of older versions were all made up: marked as such
+        conn.execute("ALTER TABLE room_info ADD COLUMN generated INTEGER NOT NULL DEFAULT 1")
     if columns(conn, "readings") not in (set(), READINGS_COLUMNS):
         conn.execute("DROP TABLE readings")
     conn.execute(READINGS)
@@ -125,7 +132,8 @@ def init() -> None:
         conn.executescript(SCHEMA)
         conn.execute("BEGIN IMMEDIATE")
         upgrade(conn)
-        rooms = load_rooms()
+        campus = load_campus()
+        rooms = load_rooms(campus)
         # Rooms that left the data file stay in the database (their bookings keep a valid room) but are hidden.
         conn.execute("UPDATE rooms SET listed = 0")
         conn.executemany(
@@ -135,7 +143,7 @@ def init() -> None:
             "closed=excluded.closed, listed=1, label=excluded.label",
             rooms,
         )
-        room_info.seed(conn)   # made-up descriptions and features for rooms that have none yet
+        room_info.seed(conn, campus)   # descriptions and features: generated rows are rebuilt, hand-written kept
         for email, name in DEMO_USERS:
             if not conn.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
                 conn.execute("INSERT INTO users (email, name, pw_hash) VALUES (?, ?, ?)",

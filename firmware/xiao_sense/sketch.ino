@@ -21,6 +21,9 @@
 // The backend works it out from the bookings (app/room_light.py) and publishes one word to
 // aau-hack26/rooms/<room>/light every few seconds; the board picks the colour and blinks it. The XIAO's own orange LED
 // (GPIO21) is on while the room is taken. No word for 15 s (backend down) = dim white "offline".
+// Room temperature: an NTC thermometer module (Velxio "NTC Temperature Sensor": 10 kOhm at 25 C, beta 3950, 10 kOhm
+// pull-up; VCC to 3V3, GND to GND, OUT to D0 = GPIO1) adds "temp_c" to every reading. In Velxio an unwired pin reads
+// 0, so nothing is sent without one; on a real board without the module set HAS_TEMP 0 (a loose pin reads noise).
 // Libraries: Chirale_TensorFlowLite, PubSubClient. Files: sketch.ino + person_model.h (+ frame_key.h).
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -36,6 +39,7 @@
 #include "person_model.h"
 #define HAS_DISPLAY 1   // 0: no display window for this room
 #define SEND_SPEECH 0   // 1 on a real board: stream speech for voice commands (0: Velxio, see above)
+#define HAS_TEMP 1      // 0: no NTC thermometer on D0
 #if __has_include("frame_key.h")
 #include "frame_key.h"
 #define SEND_FRAMES 1
@@ -52,6 +56,7 @@ const float VOTE_SCORE = 0.60;               // ... or 2 of the last 3 frames at
 const int LIGHT_PIN = 2;                     // D1: WS2812 data in
 const int USER_LED = 21;                     // the XIAO's orange LED, on when LOW
 const uint32_t LIGHT_STALE_MS = 15000;       // no word from the backend for this long = offline
+const int TEMP_PIN = 1;                      // D0: NTC module OUT (analog)
 
 // Seeed's camera pin map for the Sense board (same as Velxio's camera example)
 #define XCLK_GPIO_NUM 10
@@ -233,6 +238,20 @@ void micTask(void*) {
   }
 }
 
+// Room temperature in C from the NTC module, or NAN when none is wired (the pin reads empty or full scale).
+// OUT = 3.3 V * R_ntc / (R_ntc + 10k); the beta formula turns R_ntc into a temperature. Velxio's ADC is linear
+// (raw = mV * 4095 / 3300); a real board's ADC is less so (about +-1 C here; analogReadMilliVolts() is more exact).
+float roomTempC() {
+  uint32_t sum = 0;
+  for (int i = 0; i < 8; i++) sum += analogRead(TEMP_PIN);
+  const float raw = sum / 8.0;
+  if (raw < 40 || raw > 4055) return NAN;
+  const float ratio = raw / 4095.0;
+  const float r = 10000.0 * ratio / (1.0 - ratio);
+  const float t = 1.0 / (1.0 / 298.15 + log(r / 10000.0) / 3950.0) - 273.15;
+  return t < -40 ? -40 : t > 125 ? 125 : t;   // the backend takes -40..125 C
+}
+
 WiFiClient net;
 PubSubClient mqtt(net);
 String readingsTopic, frameTopic, audioTopic, lightTopic;
@@ -405,6 +424,8 @@ void loop() {
   String json = String("{\"room_id\":\"") + ROOM_ID + "\"";
   const float db = !micOk ? -1 : SEND_SPEECH ? levelDb : quickDb();
   if (db >= 0) json += ",\"noise_db\":" + String(db, 1);
+  const float tempC = HAS_TEMP ? roomTempC() : NAN;
+  if (!isnan(tempC)) json += ",\"temp_c\":" + String(tempC, 1);
   if (HAS_DISPLAY) json += ",\"display\":true";
   if (SEND_SPEECH ? (bool)utterance : speechNow(db)) json += ",\"speech\":true";
 

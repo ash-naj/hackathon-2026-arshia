@@ -37,7 +37,8 @@ N, Z, L and S), and books it.
   ("quiet room for 3 tomorrow at 14:00 for 2 hours", "Besprechung jetzt zu viert, nur wir") is read for day, time,
   length, people, purpose, private/shared and building, rule-based (no AI service, works offline). It answers with
   what it understood and the 3 best rooms (right-sized, quiet first for quiet study); "Book this" opens the room
-  with everything filled in.
+  with everything filled in. For a later time it shows the noise expected then (`noise_then`, `now: false`), not the
+  noise right now.
 - **Smart alerts** (in the website, while it is open): your quiet-study room got loud (board microphone), your
   running booking is about to be released as a ghost, or something was left behind in a room you just used.
 - **Board room on the map:** a board badge (LIVE / OFFLINE) and, in the room panel, a live card with the people
@@ -121,8 +122,8 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 | GET | `/api/search?q=&limit=8` | search-as-you-type: `[{id, name, floor, status, seats_free}]`, best match first; `[]` for an empty `q` |
 | POST | `/api/register` | `{email, password, name?}` returns 201 `{email, name}` and logs in. 400 if the email isn't `@edu.aau.at` or the password is under 4 characters, 409 if the account exists |
 | POST | `/api/login` | `{email, password}` sets a session cookie. `POST /api/logout`, `GET /api/me` returns `{email, name}` or 401 |
-| GET | `/api/rooms?q=` | `[{id, floor, capacity, name, status, noise_db, noise_class, people, seats_free, live, sensor, ghost_release_at, bookings_now:[{id, mode, purpose, seats, end, shareable}]}]`; poll it every few seconds to colour the 3D model. `q` filters like `/api/search` |
-| GET | `/api/rooms/{id}` | the room above plus `bookings_today:[booking]`, `about:{description:{en,de}, features:[{key,icon,en,de}]}` (made-up room descriptions, `app/room_info.py`, table `room_info`) and `light` (board room only: the door-light word, see README "Door light"; null elsewhere) |
+| GET | `/api/rooms?q=` | `[{id, floor, capacity, name, status, noise_db, noise_class, temp_c, people, seats_free, live, sensor, ghost_release_at, bookings_now:[{id, mode, purpose, seats, end, shareable}]}]`; poll it every few seconds to colour the 3D model. `q` filters like `/api/search`. `temp_c`: the board room's thermometer (null without one), simulated for every other room |
+| GET | `/api/rooms/{id}` | the room above plus `bookings_today:[booking]`, `about:{description:{en,de}, features:[{key,icon,en,de}]}` (room descriptions from the campus plan and the room type, `app/room_info.py`, table `room_info`; rows with `generated = 1` are rebuilt on every start) and `light` (board room only: the door-light word, see README "Door light"; null elsewhere) |
 | GET | `/api/rooms/{id}/availability?date=YYYY-MM-DD` | `{room_id, date, open, close, slots:[{start:"HH:MM", end, status, seats_free, shareable, noise}]}`; slot `status` is `free`, `partial`, `full`, `closed` or `past` |
 | GET | `/api/calendar?date=YYYY-MM-DD` | **The picker's calendar, one call for all rooms:** `{date, open, close, rooms: {room_id: {free_hours, slots:[same as availability]}}}`. `free_hours` = bookable hours left that day |
 | POST | `/api/rooms/{id}/rating` | `{stars: 1-5}` → `{room_id, rating, votes, my_rating}`. Only after the user had an active booking there that has started (403 otherwise); rating again replaces the old vote |
@@ -131,8 +132,8 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 | POST | `/api/bookings` | `{room_id, start:"YYYY-MM-DDTHH:MM", hours, mode:"full"|"partial", seats, purpose, custom_purpose}` returns 201 with the booking, or `409 {error, suggestions:[room_id,...]}` |
 | GET | `/api/bookings/mine` | the user's bookings, newest first |
 | DELETE | `/api/bookings/{id}` | cancels one of the user's bookings |
-| GET | `/api/suggest?hours=&mode=&seats=&purpose=&start=` | room objects ranked by fit, the quietest first for quiet study |
-| POST | `/api/readings` | `{room_id, noise_db?, people?, presence?}` from the board (or a model); `presence` true/false counts as 1/0 people; header `X-Token` if `READINGS_TOKEN` is set |
+| GET | `/api/suggest?hours=&mode=&seats=&purpose=&start=` | room objects ranked by fit, the quietest first for quiet study, each with `noise_then` (quiet/moderate/loud expected at that time: from the bookings then, plus the live noise for a booking that starts now) and `sharers` (seats others booked then) |
+| POST | `/api/readings` | `{room_id, noise_db?, people?, presence?, temp_c?}` from the board (or a model); `presence` true/false counts as 1/0 people; header `X-Token` if `READINGS_TOKEN` is set |
 
 - Every room object also has `label` (map name such as `HS 1`, or null; search accepts it), `rating` (average,
   null without votes) and `votes`. `GET /api/rooms` and `/api/rooms/{id}` carry `favorite` (this account liked it; false when logged out); `GET /api/rooms/{id}` adds `my_rating`, `can_rate` and `likes` (how many accounts liked it); bookings carry
@@ -160,8 +161,9 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 - **Booking rules:**
   - Full needs no overlapping booking.
   - Partial needs no overlapping full booking, and booked seats plus estimated people must fit within capacity.
-  - Quiet and loud purposes can't share a room, and the room's current noise must fit the purpose. Otherwise the
-    API returns 409 with 3 suggestions.
+  - Quiet study shares a room only with quiet study (not with group work or meetings, which talk, and not with
+    loud purposes), and the room's current noise must fit the purpose. Otherwise the API returns 409 with 3
+    suggestions.
   - Events must be full bookings.
   - A student can't hold two bookings at the same time, and their active bookings on one day total at most 4 h.
 
@@ -316,6 +318,11 @@ The backend already serves it at **http://localhost:8000/map3d/**. It isn't wire
   is on both floors; a floor change costs 8 m extra. Start: the main entrance, or the nearest outside door if the
   walk is over 150 m. End: the room's door (`room_doors`, from door swings), else the wall it shares with a corridor.
   Map: `showRoute(route, {startLabel})`, `clearRoute()`.
+- **Step-free routes** (`campus.json` `step_free_routes`, same shape): the same walk without stairs; floors connect
+  only where the plan has a lift on both (type 33, plus `EXTRA_LIFTS`: Nexus's unlabelled ground-floor stop O.0.D);
+  a ride costs 20 m in the search, `length` is walking metres. Every bookable room has one; V's floor 0 has none (no
+  lift in the plan). `accessible_wc`: `{building: [floors with an accessible toilet]}` from the plan's
+  "WC Behinderte(n)" rooms. The website's step-free switch (room panel, profile menu) picks these routes.
 
 ```js
 import { createBuilding } from "./building3d.js";      // path relative to web/map3d/

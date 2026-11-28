@@ -63,6 +63,23 @@ favourites); run it again for fresh data, `--clear` removes it.
   The map opens on floor 1 (also when you pick a building); a compass (top left) turns with it, click it to go back to the standard view; a single building is shown without the bridges and corridors to its
   neighbours; the main entrance (Z, east,
   floor 1) has a blue door frame, canopy and tag; offices show by default, the "Offices" button hides them.
+  **Step-free (wheelchair, crutches, pram):** the ♿ button next to "Show the way" (or "Step-free routes" in the profile
+  menu) takes lifts instead of stairs: the same walk, but floors change only where the plan has a lift on both floors
+  (`step_free_routes`, `gen_routes.py`); the toast says "lift to floor N" and the time includes about a minute per
+  ride. Every bookable room has one; a room no lift reaches (V's floor 0: the plan has no lift in V) says so instead
+  of drawing stairs. Outside doors are taken as step-free (the plan doesn't say).
+- **Accessibility:** step-free routes (above); a **dyslexia-friendly font** (profile menu > "Dyslexia-friendly font":
+  the whole site, also the login page, in OpenDyslexic, `web/fonts`, SIL Open Font License, scaled so the layout
+  still fits; both choices are remembered in the browser, `web/js/a11y.js`); every room says whether it has
+  step-free access (or by lift) and an accessible toilet on its floor (from the plan's "WC Behinderte(n)" rooms);
+  **voice commands** ("Okay Gleb, ...") so the room display works for people who can't reach or touch it (wheelchair
+  users, limited arm movement, low vision); the room display's **fire-alarm alert** for deaf students.
+- **Room descriptions** (`app/room_info.py`): only facts: type, seats, floor and building, the walk from the main
+  entrance (from the routes), step-free access and an accessible toilet on the floor (from the plan), plus the usual
+  equipment of the room type (seminar rooms a projector and whiteboard, computer rooms PCs, lecture halls a microphone
+  and tiered seats; typical for AAU, not checked room by room). No made-up views or furniture.
+- **Room temperature:** the board room's comes from a thermometer on the board (see "The board"; none = nothing
+  shown); every other room's is simulated (20.5-22.5 °C, a little warmer with people in it). Shown in the room panel.
 - **Notifications** (bell next to My bookings, unread counter, "Mark all as read"): booking starts in 10 min, ends in
   N min, time is over, ghost warning (nobody detected, released at HH:MM), booking released for inactivity, quiet room
   getting loud, something left behind, booked, cancelled. New ones also pop up as toasts; clicking one opens the room.
@@ -72,7 +89,10 @@ favourites); run it again for fresh data, `--clear` removes it.
   halls, the Aula and the atrium show live status only: status `unbookable`, "🔒 Not bookable" in the panel and the
   search, dark and see-through with a "🔒 55+" badge on the map, no room cards, closed slots, skipped by the assistant
   and suggestions, and the campus simulator doesn't book them. People sitting in a room without a booking take seats from
-  sharers but **don't block booking the whole room** (a private booking just moves them out).
+  sharers but **don't block booking the whole room** (a private booking just moves them out). **Quiet study shares
+  only with quiet study** (group work and meetings talk; gaming, board games and events are loud), so a shared quiet
+  room stays quiet. Suggestions for quiet study rank by the noise expected then (the bookings at that time, and the
+  live noise only for "now"), then by how many others booked seats there.
 - **Room display (board room):** the board has no display or speaker, so when it runs the backend opens a small
   window (Edge or Chrome) that acts as its touch display: book-a-room QR, soundscapes, selfie QR (board camera),
   take a break, SOS (simulated police call), a break reminder every 45 min and a fire-alarm alert for deaf students
@@ -139,6 +159,10 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   own orange LED (GPIO21) is on while the room is taken. The website's live card shows the same light. In Velxio:
   add a NeoPixel, wire DIN to D1, VDD to 3V3/5V and VSS to GND. Run only one backend at a time while the board runs:
   every backend publishes the light to the same topic.
+- **Temperature:** an NTC thermometer module (Velxio: "NTC Temperature Sensor", 10 kΩ at 25 °C, beta 3950, 10 kΩ
+  pull-up) on **D0 (GPIO1)**; the board turns its voltage into °C (beta formula) and adds `"temp_c":21.4` to every
+  reading; the room panel and the live card show it. In Velxio: add the sensor, wire VCC to **3V3**, GND to GND and
+  OUT to D0, and move its slider. Without the module nothing is sent (`HAS_TEMP 0` on a real board without one).
 - Earlier on-board versions (face detector, COCO detector on the board, ~1 min per result in Velxio) are in the git
   history and the tag `board-v1`.
 

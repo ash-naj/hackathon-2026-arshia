@@ -206,6 +206,14 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
 - Room descriptions (28 Nov): every room has a made-up description and features ("good lighting", "sofa", ...)
   in EN/DE (`app/room_info.py`, table `room_info`), shown in the room header.
 - Rubric check, predicted score and pitch notes: `docs/RANKING.md` (with the jury's rubric PDF).
+- Accessibility, quiet rooms, temperature (29 Nov, branch `arshia/accessibility`, latest main + the door-light branch):
+  step-free routes with lifts (`gen_routes.py` `step_free_routes`; every bookable room has one, floor changes only at
+  lifts) behind a ♿ switch next to "Show the way" and in the profile menu; dyslexia-friendly font (OpenDyslexic) for
+  the whole site; room descriptions rebuilt from facts only (plan: building, floor, walk, step-free, accessible
+  toilet; type: usual equipment; no lake views or sofas); quiet study shares only with quiet study; quiet suggestions
+  and the assistant use the noise expected at the booked time; room temperature (board: NTC on D0, others
+  simulated). 169 tests; site checked in headless Firefox (desktop and phone, both fonts).
+  **-> Velxio: add an NTC Temperature Sensor (VCC 3V3, GND, OUT to D0) and paste the new sketch.**
 
 ---
 

@@ -440,12 +440,9 @@ dialog::backdrop { background: rgb(10 8 30 / 45%); backdrop-filter: blur(6px); -
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
 }
 .sheet-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-/* Room description + features (app/room_info.py) between the title and the buttons */
+/* Room description (app/room_info.py) between the title and the buttons */
 .room-about { flex: 1 1 320px; min-width: 0; max-width: 560px; align-self: center; }
-.room-about p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--text); }
-.feature-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.feature-chips li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--pill);
-  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.room-about p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--text); }
 @media (max-width: 1100px) {
   .sheet-head { flex-wrap: wrap; }
   .room-about { order: 3; flex-basis: 100%; max-width: none; }
@@ -750,7 +747,7 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .board-top .live-badge { margin-left: auto; }
 .board-chip { width: 22px; height: 22px; fill: none; stroke: var(--live); stroke-width: 1.8; stroke-linecap: round; }
 .board-card.off .board-chip { stroke: var(--muted); }
-.board-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 8px; }
+.board-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin: 12px 0 8px; }
 .board-stat .big { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .board-stat .big small { font-size: 16px; font-weight: 700; color: var(--muted); }
 .board-stat .big.quiet { color: var(--free); }
@@ -1080,7 +1077,7 @@ body.scrolled .menu-quick { display: grid; }
   .sheet-head .sheet-tools { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
   .sheet-tools .btn-sm { padding-inline: 9px; font-size: 13px; white-space: nowrap; }
   .sheet-tools .icon-btn { width: 34px; height: 34px; flex: none; }
-  .room-about { margin-top: 0; max-width: none; }
+  .room-about { order: -1; margin-top: 10px; max-width: none; }   /* under the title (the column is reversed) */
   .sheet-col { padding: 16px 16px 20px; }
 }
 @media (max-width: 560px) {
@@ -1166,3 +1163,29 @@ body.scrolled .menu-quick { display: grid; }
 .ask-pick { margin: 8px 0 4px; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 600;
   background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
 .ask-has { color: var(--accent); font-weight: 600; }
+
+/* Accessibility (web/js/a11y.js): the profile menu's switches, the step-free toggle next to "Show the way", and the
+   dyslexia-friendly font (OpenDyslexic, web/fonts, SIL Open Font License) for the whole site */
+@font-face { font-family: "OpenDyslexic"; src: url("../fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 100 600; font-display: swap; }
+@font-face { font-family: "OpenDyslexic"; src: url("../fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 601 1000; font-display: swap; }
+html.dyslexic {
+  --font-body: "OpenDyslexic", "Instrument Sans", system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-mono: var(--font-body);
+}
+/* OpenDyslexic is very wide (about 1.6x): scaled down by its x-height so the layout still fits. On every element,
+   because the `font` shorthand (body, inputs) resets font-size-adjust */
+html.dyslexic, html.dyslexic * { font-size-adjust: 0.44 !important; }
+html.dyslexic body { font-family: var(--font-body); letter-spacing: 0; line-height: 1.6; }
+#menu { max-height: calc(100vh - 84px); overflow-y: auto; }
+.a11y-list { display: grid; gap: 2px; margin-bottom: 12px; }
+.a11y-toggle .switch { flex: none; margin-left: auto; width: 30px; height: 18px; border-radius: 999px; background: var(--border);
+  position: relative; transition: background var(--speed) var(--ease); }
+.a11y-toggle .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; box-shadow: var(--shadow-sm); transition: transform var(--speed) var(--ease); }
+.a11y-toggle[aria-pressed="true"] .switch { background: var(--brand); }
+.a11y-toggle[aria-pressed="true"] .switch::after { transform: translateX(12px); }
+.a11y-toggle span:not(.switch) { line-height: 1.3; }
+.step-btn { padding-inline: 8px; }
+.step-btn .ic { width: 17px; height: 17px; }
+.step-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }

@@ -459,6 +459,7 @@ class Reading(BaseModel):
     people: int | None = Field(None, ge=0, le=1000)
     presence: bool | None = None
     left_items: int | None = Field(None, ge=0, le=100)   # items left behind, counted on the board
+    temp_c: float | None = Field(None, ge=-40, le=125, allow_inf_nan=False)   # the board's room thermometer (NTC)
     display: bool | None = None   # the board "has" the room display and speaker (app/display.py)
     speech: bool | None = None    # the board's microphone hears someone talking (voice trigger, app/voice.py)
 
@@ -477,12 +478,12 @@ def save_reading(conn: sqlite3.Connection, body: Reading) -> None:
     people = body.people if body.people is not None else (None if body.presence is None else int(body.presence))
     left_items = body.left_items
     seen = vision_at.get(body.room_id)
-    if seen and clock.now() - seen < VISION_FRESH:   # the camera detector counts this room: only the noise is used
+    if seen and clock.now() - seen < VISION_FRESH:   # the camera detector counts this room: only noise and temperature
         people = left_items = None
-        if body.noise_db is None:
+        if body.noise_db is None and body.temp_c is None:
             return
     booking.record_reading(conn, body.room_id, body.noise_db, people, clock.now(), left_items,
-                           counted=body.people is not None)
+                           counted=body.people is not None, temp_c=body.temp_c)
 
 
 @app.post("/api/readings")

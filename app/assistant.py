@@ -194,15 +194,17 @@ def answer(conn, text: str, now: datetime) -> dict:
         rooms = [r for r in rooms if r["building"] == want["building"]]
     # right-sized first: a quiet seminar room for 3 beats a quiet lecture hall for 400; for quiet study, quiet first
     quiet = booking.PURPOSE_CLASS[want["purpose"]] == "quiet"
-    rooms.sort(key=lambda r: (r["noise_class"] != "quiet" if quiet else 0, r["capacity"] > 4 * want["seats"] + 10,
+    rooms.sort(key=lambda r: (r["noise_then"] != "quiet" if quiet else 0, r["capacity"] > 4 * want["seats"] + 10,
                               r["capacity"] - want["seats"], r["noise_db"]))
     wants_furniture = bool(want["furniture"] or want["comfy"])
     if wants_furniture:   # rooms with the furniture first (stable sort: otherwise the order above)
         rooms.sort(key=lambda r: not furnished(r["id"], want))
     out["rooms"] = [{**{key: r[key] for key in ("id", "label", "name", "building", "floor", "capacity", "noise_db",
-                                                "noise_class", "seats_free", "people", "rating", "live", "board",
-                                                "status")}, "has": furnished(r["id"], want)}
+                                                "noise_class", "noise_then", "seats_free", "people", "rating", "live",
+                                                "board", "status")}, "has": furnished(r["id"], want)}
                     for r in rooms[:3]]
+    # the live noise only says something about a booking that starts now; later, noise_then (from the bookings) does
+    out["now"] = want["start"] <= now < want["start"] + timedelta(hours=want["hours"])
     if not out["rooms"]:
         out["problem"] = "none_free"
     elif wants_furniture:

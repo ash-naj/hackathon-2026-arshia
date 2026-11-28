@@ -6,6 +6,7 @@ import { createPicker } from "./picker.js";
 import { createPlan, layoutBuilding } from "./plan2d.js";
 import { t, locale, people, applyStatic, langSwitch, lang, setLang } from "./i18n.js";
 import { renderFooter } from "./footer.js";
+import { a11y, setA11y } from "./a11y.js";
 
 const POLL_MS = 1000;            // map + room list: board changes show up within a second
 const SLOT_REFRESH_TICKS = 30;
@@ -131,6 +132,7 @@ async function buildView() {
       fetch("map3d/campus.json").then((r) => { if (!r.ok) throw new Error("no campus.json"); return r.json(); }),
     ]);
     state.routes = campus.routes ?? {};
+    state.stepFree = campus.step_free_routes ?? {};   // the same walks with lifts instead of stairs
     state.view = createBuilding(el, campus, { labels: {
       all: t("map_all"), allBuildings: t("map_all_buildings"), allFloors: t("map_all_floors"),
       everyFloor: t("map_every_floor"), floor: t("map_floor"), floorTitle: t("map_floor_title"),
@@ -340,6 +342,7 @@ function infoBox() {
       if (way) return showWay(way.dataset.room);
       if (!e.target.closest(".map-info-x")) return;
       state.view?.clearRoute?.();
+      state.wayShown = null;
       box.classList.remove("on");
       if (box.dataset.kind === "machine") return;
       leaveRoute("room");
@@ -473,6 +476,7 @@ async function openRoom(id, opts) {
   closeSuggestions();
   setRoute({ room: id, view: null }, { push: !opts?.replaceRoute });
   state.view?.clearRoute?.();
+  state.wayShown = null;
   const known = state.rooms.find((r) => r.id === id);
   if (known && known.bookable === false) return showRoomInfo(known);
   if (mapIsFull()) await setMapFull(false);   // the booking panel sits under the map
@@ -548,6 +552,7 @@ function closeSheet({ route = true } = {}) {
     dlg.hidden = true;
     state.sheet = null;
     state.view?.clearRoute?.();
+    state.wayShown = null;
     applyingRoute = true;   // the map goes back to the building/floor in the address, without rewriting it
     try {
       state.view?.showAll();
@@ -603,8 +608,10 @@ function purposeBlocked(p) {
   const sh = state.sheet;
   const { canFull, noises } = rules();
   if (p.id === "event" && (!canFull || sh.mode === "partial")) return t("events_whole");
+  // quiet study shares only with quiet study (app/booking.py room_problem)
   if (sh.mode === "partial" && p.noise === "quiet" && noises.has("loud")) return t("loud_then");
-  if (sh.mode === "partial" && p.noise === "loud" && noises.has("quiet")) return t("quiet_then");
+  if (sh.mode === "partial" && p.noise === "quiet" && noises.has("moderate")) return t("talk_then");
+  if (sh.mode === "partial" && p.noise !== "quiet" && noises.has("quiet")) return t("quiet_then");
   return null;
 }
 
@@ -627,11 +634,10 @@ function ratingBox(r) {
   return `<details class="rating-box"><summary>${ic("star")} ${esc(t("ratings"))}</summary><div class="rating-body">${avg}${mine}</div></details>`;
 }
 
-// What the room is like (app/room_info.py): a sentence and feature chips, in the header's free space.
+// What the room is like (app/room_info.py), in the header's free space; its features are in roomFeatures' line.
 function aboutRoom(r) {
   if (!r.about) return "";
-  const chips = r.about.features.map((f) => `<li><span aria-hidden="true">${f.icon}</span>${esc(f[lang] ?? f.en)}</li>`).join("");
-  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p><ul class="feature-chips">${chips}</ul></div>`;
+  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p></div>`;
 }
 
 function renderSheetHead() {
@@ -646,6 +652,7 @@ function renderSheetHead() {
         <span class="pill ${esc(r.status)}">${STATUS[r.status] ?? esc(r.status)}</span>${live}${left}
         <span class="meta"><svg class="icon"><use href="#i-users"/></svg>${esc(occupancyText(r))}</span>
         <span class="meta"><svg class="icon"><use href="#i-sound"/></svg>${r.board && !r.live ? "— dB" : `${r.noise_db.toFixed(0)} dB · ${esc(t(`noise_${r.noise_class}`))}`}</span>
+        ${r.temp_c != null ? `<span class="meta" title="${esc(t("temp_title"))}"><svg class="icon"><use href="#i-temp"/></svg>${celsius(r.temp_c)}</span>` : ""}
       </div>
       ${roomFeatures(r)}
     </div>
@@ -666,7 +673,7 @@ function renderSheetHead() {
 }
 
 // The room's furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), then
-// Arshia's features once app/room_info.py is merged (`about`): one quiet line.
+// its features (app/room_info.py, `about`): one quiet line.
 function roomFeatures(r) {
   const items = [...(r.furniture || []).map((k) => t(`furniture_${k}`)), ...(r.about?.features || []).map((f) => f[lang] ?? f.en)];
   return items.length ? `<p class="room-kit">${items.map(esc).join(" · ")}</p>` : "";
@@ -696,21 +703,61 @@ function wireCalRoom() {
 // Routes come with the map (campus.json "routes", tools/campus3d/gen_routes.py): from the main entrance, or for far
 // rooms from the nearest outside door, along corridors and stairs to the room's door.
 
+// With "step-free" on (the toggle next to the button, or the profile menu) the route takes lifts instead of stairs
+// (campus.json "step_free_routes"); a room no lift reaches says so instead.
+
 function wayButton(id) {
   if (!state.routes?.[id] || !state.view?.showRoute) return "";
-  return `<button class="btn btn-sm way-btn" type="button" data-action="way" data-room="${esc(id)}">${ic("pin")} ${esc(t("way_btn"))}</button>`;
+  const on = a11y("stepFree");
+  return `<button class="btn btn-sm way-btn" type="button" data-action="way" data-room="${esc(id)}">${ic("pin")} ${esc(t("way_btn"))}</button>
+    <button class="btn btn-sm step-btn" type="button" data-action="step-free" aria-pressed="${on}"
+      aria-label="${esc(t("step_free_btn"))}" title="${esc(t("step_free_btn"))}">${ic("access")}</button>`;
 }
 
 function showWay(id) {
-  const r = state.routes?.[id];
-  if (!r) return;
+  const stepFree = a11y("stepFree");
+  const r = (stepFree ? state.stepFree : state.routes)?.[id];
+  state.wayShown = id;
+  if (!r) {
+    state.view.clearRoute?.();
+    if (stepFree && state.routes?.[id]) toast(t("way_no_step_free"), { error: true, ms: 8000 });
+    return;
+  }
   state.view.showRoute(r, { startLabel: t(r.from === "main" ? "way_start" : "way_door") });   // the main entrance has its own tag
   $("building").scrollIntoView({ behavior: "smooth", block: "center" });
-  const floors = [...new Set(r.points.map((p) => p[2]))];
-  const stairs = floors.length > 1 ? t("way_stairs", { n: r.points.at(-1)[2] }) : "";
-  toast(t("way_info", { from: t(r.from === "main" ? "way_from_main" : "way_from_door"), m: Math.round(r.length),
-    min: Math.max(1, Math.ceil(r.length / 72)), stairs }), { ms: 7000 });   // walking 1.2 m/s
+  const rides = r.points.filter((p, i) => i > 0 && p[2] !== r.points[i - 1][2]).length;   // floor changes
+  const change = rides ? t(stepFree ? "way_lift" : "way_stairs", { n: r.points.at(-1)[2] }) : "";
+  const from = r.from === "main" ? "way_from_main" : "way_from_door";
+  toast(t("way_info", { from: t(stepFree ? `${from}_sf` : from), m: Math.round(r.length),
+    min: Math.max(1, Math.ceil(r.length / 72) + (stepFree ? rides : 0)), stairs: change }), { ms: 7000 });   // walking 1.2 m/s, a lift ride ~1 min
 }
+
+function setStepFree(on) {
+  setA11y("stepFree", on);
+  syncA11y();
+  toast(t(on ? "step_free_on" : "step_free_off"));
+  if (state.sheet?.room) {
+    renderSheetHead();
+    if (state.wayShown === state.sheet.roomId) showWay(state.sheet.roomId);   // the route on the map follows the switch
+  }
+}
+
+// The profile menu's accessibility switches (step-free routes, dyslexia-friendly font)
+function syncA11y() {
+  $("a11y-step").setAttribute("aria-pressed", String(a11y("stepFree")));
+  $("a11y-font").setAttribute("aria-pressed", String(a11y("dyslexic")));
+}
+
+function wireA11y() {
+  syncA11y();
+  $("a11y-step").addEventListener("click", () => setStepFree(!a11y("stepFree")));
+  $("a11y-font").addEventListener("click", () => {
+    setA11y("dyslexic", !a11y("dyslexic"));
+    syncA11y();
+  });
+}
+
+const celsius = (c) => `${c.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} °C`;
 
 // ---------- Favourite rooms (stored per account in the backend) ----------
 
@@ -792,6 +839,8 @@ function boardCard(r) {
       <div class="board-stat"><div class="big ${esc(r.noise_class)}">${r.noise_db.toFixed(0)}<small> dB</small></div>
         <div class="muted small">${t("board_noise")} · ${esc(t(`noise_${r.noise_class}`))}</div>
         <div class="noise-meter"><i style="left:${pct.toFixed(1)}%"></i></div></div>
+      ${r.temp_c != null ? `<div class="board-stat"><div class="big">${celsius(r.temp_c).replace(" °C", "")}<small> °C</small></div>
+        <div class="muted small">${t("board_temp")}</div></div>` : ""}
     </div>
     ${line ? `<div class="muted small">${t("board_minute")}</div><svg class="noise-line" viewBox="0 0 120 30" preserveAspectRatio="none"><polyline points="${line}"/></svg>` : ""}
     ${r.light ? `<div class="board-light"><span class="door-led ${esc(r.light)}"></span>
@@ -988,6 +1037,7 @@ function wireSheet() {
     if (t.dataset.action === "close") return closeSheet();
     if (t.dataset.action === "share") return copyRoomLink(sh.roomId);
     if (t.dataset.action === "way") return showWay(sh.roomId);
+    if (t.dataset.action === "step-free") return setStepFree(!a11y("stepFree"));
     if (t.dataset.action === "fav") return toggleFavorite(t);
     if (t.dataset.date) {
       sh.date = t.dataset.date;
@@ -1380,7 +1430,9 @@ async function ask(text) {
     <div class="ask-room">
       <div><b>${esc(r.label || r.id)}</b> <span class="muted small">${esc(r.label ? `${r.id} · ${r.name}` : r.name)}</span></div>
       <div class="ask-reasons">
-        <span class="noise-${esc(r.noise_class)}">${ic("sound")} ${esc(t(`noise_${r.noise_class}`))} · ${r.noise_db.toFixed(0)} dB</span>
+        ${res.now === false
+          ? `<span class="noise-${esc(r.noise_then)}">${ic("sound")} ${esc(t(`exp_${r.noise_then}`))}</span>`
+          : `<span class="noise-${esc(r.noise_class)}">${ic("sound")} ${esc(t(`noise_${r.noise_class}`))} · ${r.noise_db.toFixed(0)} dB</span>`}
         <span>${ic("seat")} ${esc(t("ask_seats_free", { n: r.seats_free }))}</span>
         ${r.rating ? `<span>${ic("star")} ${r.rating}</span>` : ""}
         ${r.board && r.live ? `<span class="live-badge">${esc(t("ask_live"))}</span>` : ""}
@@ -1540,6 +1592,7 @@ async function main() {
   $("user-name").textContent = state.user.name;
   $("user-email").textContent = state.user.email;
   wireMenu();
+  wireA11y();
   wireCursorGlow();
   wireMapFull();
   wireMapTouch();

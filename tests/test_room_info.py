@@ -23,9 +23,9 @@ def test_an_edited_description_is_kept(app_env):
     from app import db
     conn = db.connect()
     rid = conn.execute("SELECT id FROM rooms LIMIT 1").fetchone()["id"]
-    conn.execute("UPDATE room_info SET description_en = 'Our favourite room', features = 'sofa' WHERE room_id = ?",
-                 (rid,))
+    conn.execute("UPDATE room_info SET description_en = 'Our favourite room', features = 'whiteboard', generated = 0 "
+                 "WHERE room_id = ?", (rid,))
     conn.close()
     db.init()                                                               # a restart doesn't overwrite it
     about = room(user(1), rid)["about"]
-    assert about["description"]["en"] == "Our favourite room" and [f["key"] for f in about["features"]] == ["sofa"]
+    assert about["description"]["en"] == "Our favourite room" and [f["key"] for f in about["features"]] == ["whiteboard"]

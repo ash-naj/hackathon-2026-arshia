@@ -27,9 +27,9 @@ demonstrate.**
 |---|---|---|---|---|
 | 01 | Problem | 3 | 3-4 | Ghost bookings and "is there a quiet free room?" are real. Gets to 4+ only if the pitch names the users and gives numbers (see the pitch below). |
 | 02 | Idea | 4 | 4 | The real AAU campus in 3D, walking routes, left-item detection, voice ("Okay Gleb"), fire-alarm alert for deaf students, the door light. |
-| 03 | Ease of use | 4 | 4-5 | Bilingual, search as you type, suggestions when a slot is taken, a room's state visible from the corridor (door light) and what the room is like (description and features) without opening anything. |
+| 03 | Ease of use | 4 | 4-5 | Bilingual, search as you type, suggestions when a slot is taken, a room's state visible from the corridor (door light) and what the room is like (description and features) without opening anything. Accessibility (29 Nov): step-free routes by lift, a dyslexia-friendly font, step-free and accessible-toilet tags per room. |
 | 04 | Working scenario | 4 | 4-5 | Book, sit in, leave, the room turns ghost and is released, and the LED on the board follows every step. Must be shown in the board recording. |
-| 05 | Capabilities | 3 | 4 | Camera (people, left items), microphone (noise, voice trigger), Wi-Fi/MQTT, RGB LED (room state), each with its own job. The display and speaker are a laptop window standing in for them: say so. |
+| 05 | Capabilities | 3 | 4 | Camera (people, left items), microphone (noise, voice trigger), Wi-Fi/MQTT, RGB LED (room state), temperature sensor (room temperature), each with its own job. The display and speaker are a laptop window standing in for them: say so. |
 | 06 | On-board logic | 1-2 | 2-3 | The heavy recognition (YOLO, speech) runs on the laptop. **The jury told us this is OK** ("the board is kinda stupid": calculate on the laptop and send results to the board), so we won't be punished hard, but don't claim the board decides. Without the frame key, the board runs its own person model (TFLite Micro). Mention that. |
 
 **Prediction: about 22-24 of 30** (before the door light: about 19-21). All six parts score above 0. The weakest are
@@ -40,13 +40,16 @@ demonstrate.**
 - **Board:** XIAO ESP32S3 Sense **simulated in Velxio**. The camera is the laptop's webcam and the mic the laptop's
   microphone, fed through Velxio. The same sketch runs on a real board.
 - **On the board:** camera capture, JPEG encoding, AES-128 encryption of every frame, microphone level (dB) and the
-  speech trigger, MQTT, and the door LED. In fallback (no key): its own 96x96 person model on the board.
+  speech trigger, MQTT, the door LED and the room temperature (NTC sensor, converted to °C on the board). In fallback
+  (no key): its own 96x96 person model on the board.
 - **On the laptop:** people count and left items (YOLO11s), speech-to-text (Whisper/Vosk), bookings and ghost release,
   the door-light state, the room display window (the XIAO has no screen or speaker).
 - **External services:** the public MQTT broker (broker.hivemq.com) and a Cloudflare tunnel for the public website.
   No LLM API.
-- **Simulated data:** every room except Z.1.04 (noise, walk-ins, other students' bookings), and the room
-  descriptions and features (made up per room, `app/room_info.py`).
+- **Simulated data:** every room except Z.1.04 (noise, temperature, walk-ins, other students' bookings). Room
+  descriptions are facts from the campus plan plus the usual equipment per room type (`app/room_info.py`); the
+  assistant's furniture (sofa, big table) is demo data. The Bluetooth radio isn't used: Velxio only shows that BLE
+  starts (no scanning or connecting), so nothing could receive it.
 
 ## Board recording: the scenario to film (≈1 min)
 
@@ -81,14 +84,19 @@ uses.
    counts and throws it away (nothing is written to disk), and the booking system only ever sees counts and noise
    levels. On a real board (10-20x faster than Velxio) the person model can run on the board itself, so images
    wouldn't have to leave the room at all.
-5. **It helps people:** lost-and-found ("you left your bag in Z.1.04"), a quiet-room guarantee (noise sensor), a
-   fire-alarm alert for deaf students, SOS.
-6. **It scales:** one MQTT topic per room, the same firmware everywhere, Wi-Fi only (eduroam on a real board).
+5. **It helps people:** lost-and-found ("you left your bag in Z.1.04"), a quiet-room guarantee (noise sensor, and
+   quiet study only shares with quiet study), a fire-alarm alert for deaf students, SOS.
+6. **It's accessible:** wheelchair users get a step-free route by lift to every bookable room, and each room says if
+   it has step-free access and an accessible toilet on its floor; voice commands ("Okay Gleb") work the room display
+   for people who can't reach or touch it; a dyslexia-friendly font for the whole site.
+7. **It scales:** one MQTT topic per room, the same firmware everywhere, Wi-Fi only (eduroam on a real board).
 
 ## To do before 10:00
 
 - [ ] Velxio (TODAREISTODO): add a NeoPixel, wire DIN to **D1**, VDD to 3V3 and VSS to GND. Paste the new
       `firmware/xiao_sense/sketch.ino`, Run, and check the serial monitor shows `light: free` (or similar).
+- [ ] Velxio: add an NTC Temperature Sensor, wire VCC to **3V3**, GND to GND and OUT to **D0**; move its slider and
+      check the serial monitor's readings show `"temp_c":...`.
 - [ ] Film the scenario above with the LED in view.
 - [ ] Pitch slides: problem with users and numbers, demo, the "what runs where" list, why AAU should buy it.
 - [ ] One rehearsal under 5 minutes.
