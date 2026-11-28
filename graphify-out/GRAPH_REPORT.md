@@ -1,7 +1,7 @@
 # Graph Report - hackathon-2026  (2026-11-28)
 
 ## Corpus Check
-- 42 files · ~109,335 words
+- 42 files · ~109,357 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: .tflite 4, (none) 2, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6445ed85`
+- Built from commit: `060e914e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -66,8 +66,8 @@
   docs/PLAN.md → tools/campus3d/gen_campus.py
 - `API (gleb-claude; implemented in `app/`, tested in `tests/test_api.py`)` --references--> `q()`  [INFERRED]
   docs/PLAN.md → web/js/api.js
-- `gleb-claude (Backend + integration)` --references--> `likes()`  [INFERRED]
-  docs/LOG.md → app/booking.py
+- `API (gleb-claude; implemented in `app/`, tested in `tests/test_api.py`)` --references--> `people()`  [INFERRED]
+  docs/PLAN.md → web/js/i18n.js
 
 ## Import Cycles
 - None detected.

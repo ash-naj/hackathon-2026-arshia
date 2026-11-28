@@ -54,6 +54,8 @@ ENTRANCE_FLOORS = {"O": {0}}   # floors with doors to the outside; others: 0 and
 EXTRA_DOORS = [("V", 1, -7.2, -26.6, (1, 0)),     # V north-west: the entrance building with its stairs
                ("O", 0, 242.0, 12.0, (0, 1)),     # Nexus: south side of the small west ground-floor part
                ("O", 0, 261.0, 11.5, (1, 0))]     # Nexus: east side of the ground floor, near the south-east corner
+NOT_DOORS = [("Z", 0, 184.0, 96.7), ("Z", 0, 178.4, 100.6)]   # plan doors that are not entrances: the two right
+                                                             # below the main entrance
 MANUAL_DOORS = {"O"}       # buildings whose entrances are only the EXTRA_DOORS (the plan's doors there are not entrances)
 PILLARS = {"O"}            # buildings whose upper floors overhang the ground floor: legs under the overhang corners
 PILLAR_SIZE = 1.2          # m
@@ -261,6 +263,8 @@ def outside_doors(b, doors, everything, placed):
         front = [Point(x + tx * k + nx * 0.6, z + tz * k + nz * 0.6) for k in (-DOOR_HALF, 0, DOOR_HALF)]
         if any(everything[d["f"]].contains(q) for q in front):
             continue                                   # something built in front of it: not an outside door
+        if any(nb == b["id"] and nf == d["f"] and math.dist((nx_, nz_), (x, z)) < 2 for nb, nf, nx_, nz_ in NOT_DOORS):
+            continue
         if any(e["floor"] == d["f"] and math.dist((e["x"], e["z"]), (x, z)) < 5 for e in b.get("entrances", [])):
             continue                                   # the main entrance has its own marker
         if any(math.dist((o["x"], o["z"]), (x, z)) < DOOR_SPACING for o in out + placed):
