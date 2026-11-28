@@ -279,7 +279,7 @@ void showLight() {
 bool mqttReady() {
   if (WiFi.status() != WL_CONNECTED) return false;
   if (mqtt.connected()) return true;
-  String id = String("xiao-") + String((uint32_t)ESP.getEfuseMac(), HEX);
+  static const String id = String("xiao-") + String((uint32_t)ESP.getEfuseMac(), HEX) + "-" + String(esp_random() & 0xFFFF, HEX);   // random part: simulated boards share one chip ID
   if (mqtt.connect(id.c_str())) {
     mqtt.subscribe(lightTopic.c_str());      // retained: the current state arrives right away
     return true;
