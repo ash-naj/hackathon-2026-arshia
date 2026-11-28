@@ -679,12 +679,12 @@ function showWay(id) {
 
 function favButton(r) {
   const label = t(r.favorite ? "fav_remove" : "fav_add");
-  const likes = r.likes ? `<span class="fav-n">${r.likes}</span>` : "";
   return `<button class="btn btn-sm fav-btn ${r.favorite ? "on" : ""}" type="button" data-action="fav" data-room="${esc(r.id)}"
-    aria-pressed="${r.favorite}" aria-label="${esc(label)}" title="${esc(label)}">${ic("heart")}${likes}</button>`;
+    aria-pressed="${r.favorite}" aria-label="${esc(label)}" title="${esc(label)}">${ic("heart")}</button>`;
 }
 
 const favRooms = () => state.rooms.filter((r) => r.favorite);
+const FAV_LIMIT = 3;   // at most 3 favourite rooms
 
 function favoritesHtml() {
   const list = favRooms();
@@ -702,6 +702,7 @@ async function toggleFavorite(btn) {
   const id = btn.dataset.room;
   const room = state.rooms.find((r) => r.id === id);
   const on = !(room?.favorite ?? state.sheet?.room?.favorite);
+  if (on && favRooms().length >= FAV_LIMIT) return toast(t("fav_limit", { n: FAV_LIMIT }), { error: true });
   btn.disabled = true;
   try {
     const res = await (on ? api.like(id) : api.unlike(id));
@@ -712,6 +713,7 @@ async function toggleFavorite(btn) {
     }
     state.picker.setRooms(state.rooms);
     if ($("mine-drawer").open) renderMine();
+    renderMenuFavs();
     toast(t(on ? "fav_added" : "fav_removed", { room: room?.label || id }));
   } catch (err) {
     if (!handleAuth(err)) toast(err.message, { error: true });
@@ -1056,36 +1058,67 @@ function wireSearch() {
   });
 }
 
-// ---------- Profile menu and theme ----------
+// ---------- Profile menu ----------
 
-function save(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* private mode: the choice just isn't remembered */ }
+// Favourite rooms in the account menu: the row opens the room, the heart toggles it. A room un-hearted here stays
+// in the list (empty heart) until the menu closes, so it can be hearted again.
+let menuFavIds = [];
+const FAV_FOLD_KEY = "roomv-favs-folded";
+function setFavsFolded(folded) {
+  $("menu-favs").hidden = folded;
+  $("menu-favs-fold").setAttribute("aria-expanded", String(!folded));
 }
-
-function syncThemeButtons() {
-  const root = document.documentElement.dataset;
-  for (const b of $("modes").querySelectorAll("button")) b.classList.toggle("active", b.dataset.mode === (root.mode || "auto"));
+function renderMenuFavs({ reset = false } = {}) {
+  if (reset) menuFavIds = favRooms().map((r) => r.id);
+  for (const r of favRooms()) if (!menuFavIds.includes(r.id)) menuFavIds.push(r.id);
+  const list = menuFavIds.map((id) => state.rooms.find((r) => r.id === id)).filter(Boolean);
+  $("menu-favs").innerHTML = list.length
+    ? list.map((r) => {
+      const label = t(r.favorite ? "fav_remove" : "fav_add");
+      return `<div class="menu-fav">
+        <button type="button" class="menu-fav-heart ${r.favorite ? "on" : ""}" data-action="fav" data-room="${esc(r.id)}"
+          aria-pressed="${r.favorite}" aria-label="${esc(label)}" title="${esc(label)}">${ic("heart")}</button>
+        <button type="button" class="menu-item" data-open="${esc(r.id)}"><b>${esc(r.label || r.id)}</b>
+          <span class="muted">${esc(r.name)}</span></button></div>`;
+    }).join("")
+    : `<p class="muted small empty">${t("no_favs")}</p>`;
+  $("menu-favs-n").textContent = favRooms().length || "";
 }
 
 function wireMenu() {
   const menu = $("menu");
   const avatar = $("avatar");
   const toggle = (open) => { menu.classList.toggle("hidden", !open); avatar.setAttribute("aria-expanded", String(open)); };
-  avatar.addEventListener("click", (e) => { e.stopPropagation(); toggle(menu.classList.contains("hidden")); });
+  avatar.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (menu.classList.contains("hidden")) renderMenuFavs({ reset: true });
+    toggle(menu.classList.contains("hidden"));
+  });
+  $("menu-favs").addEventListener("click", (e) => {
+    e.stopPropagation();   // the list redraws after a toggle; keep the menu open
+    const heart = e.target.closest("[data-action='fav']");
+    if (heart) { if (!heart.disabled) toggleFavorite(heart); return; }
+    const open = e.target.closest("[data-open]");
+    if (!open) return;
+    toggle(false);
+    openRoom(open.dataset.open);
+  });
+  // The favourites list folds away; the choice is remembered in this browser
+  let folded = false;
+  try { folded = localStorage.getItem(FAV_FOLD_KEY) === "1"; } catch { /* private mode: starts open */ }
+  setFavsFolded(folded);
+  $("menu-favs-fold").addEventListener("click", (e) => {
+    e.stopPropagation();
+    folded = !folded;
+    setFavsFolded(folded);
+    try { localStorage.setItem(FAV_FOLD_KEY, folded ? "1" : "0"); } catch { /* private mode: not remembered */ }
+  });
   $("menu-mine").addEventListener("click", () => { toggle(false); openDrawer(); });
   $("menu-notes").addEventListener("click", (e) => { e.stopPropagation(); toggle(false); openNotes(); });
   document.addEventListener("click", (e) => { if (!menu.contains(e.target)) toggle(false); });
-  $("modes").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-mode]");
-    if (!b) return;
-    document.documentElement.dataset.mode = b.dataset.mode;
-    save("roomv-mode", b.dataset.mode);
-    syncThemeButtons();
-  });
   $("logout").addEventListener("click", async () => {
     try { await api.logout(); } finally { location.replace("login.html"); }
   });
-  syncThemeButtons();
 }
 
 // ---------- Start ----------
@@ -1110,7 +1143,7 @@ function wirePage() {
     if (t.dataset.action === "rate") return rateRoom(t);
     if (t.dataset.action === "fav") return toggleFavorite(t);
     if (t.dataset.action === "open-fav") { closeDrawer({ route: false }); return openRoom(t.dataset.room, { replaceRoute: true }); }
-    if (t.dataset.action === "find") { closeDrawer(); setTimeout(() => $("search-input").focus(), 220); return; }
+    if (t.dataset.action === "find") { closeDrawer(); setTimeout(() => $("picker").scrollIntoView({ behavior: "smooth" }), 220); return; }
     if (t.dataset.action === "ics") return downloadIcs(state.mine.find((x) => x.id === Number(t.dataset.id)));
     if (t.dataset.action === "add") {
       const b = state.mine.find((x) => x.id === Number(t.dataset.id));

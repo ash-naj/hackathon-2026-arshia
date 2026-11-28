@@ -5,11 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google" content="notranslate">
   <title>Campus Booking System</title>
-  <script>
-    try {
-      document.documentElement.dataset.mode = localStorage.getItem("roomv-mode") || "auto";
-    } catch {}
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400..700&display=swap">
@@ -105,12 +100,10 @@
             <button type="button" class="menu-item" id="menu-mine"><svg class="ic" aria-hidden="true"><use href="#ic-cal"/></svg><span data-i18n="my_bookings">My bookings</span><span class="count" id="menu-mine-count">0</span></button>
             <button type="button" class="menu-item" id="menu-notes"><svg class="ic" aria-hidden="true"><use href="#ic-bell"/></svg><span data-i18n="notes">Notifications</span><span class="count" id="menu-notes-count">0</span></button>
           </div>
-          <div class="menu-label" data-i18n="mode">Mode</div>
-          <div class="segmented" id="modes">
-            <button type="button" data-mode="auto" data-i18n="mode_auto">Auto</button>
-            <button type="button" data-mode="light" data-i18n="mode_light">Light</button>
-            <button type="button" data-mode="dark" data-i18n="mode_dark">Dark</button>
-          </div>
+          <button type="button" class="menu-label menu-fold" id="menu-favs-fold" aria-expanded="true" aria-controls="menu-favs">
+            <span data-i18n="favorites">Favourite rooms</span><span class="fold-n" id="menu-favs-n"></span><svg class="icon" aria-hidden="true"><use href="#i-next"/></svg>
+          </button>
+          <div class="menu-favs" id="menu-favs"></div>
           <div class="menu-label" data-i18n="language">Language</div>
           <div class="segmented lang-switch" id="menu-lang"></div>
           <button class="btn" id="logout" type="button" data-i18n="logout">Log out</button>
