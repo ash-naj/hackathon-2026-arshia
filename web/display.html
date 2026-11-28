@@ -12,8 +12,8 @@
   Shown without a button: a break-and-water reminder every 45 minutes of study, and a fire-alarm alert for deaf
   students when the microphone hears a smoke alarm's beeps (~3 kHz, three in a row). Sound is analysed in the page and
   never recorded or sent.
-  Also: capture the board (the second webcam), exam mode (a big timer) and voice commands ("Jarvis, ...").
-  URL options: room, token, water=<minutes> (default 45), boardcam=<part of the camera's name>, voice=cloud (allow the
+  Also: exam mode (a big timer) and voice commands ("Jarvis, ...").
+  URL options: room, token, water=<minutes> (default 45), voice=cloud (allow the
   browser's online speech service when on-device recognition is missing), demo=1 (keys W = break reminder, F = fire
   alarm test).
   API: docs/PLAN.md, "Room display".
@@ -122,7 +122,7 @@
   /* selfie */
   .cam { width: 380px; height: 285px; background: #222; position: relative; overflow: hidden; flex: none; align-self: center; border: 1px solid var(--line); }
   .cam video, .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .cam video.mirror { transform: scaleX(-1); }   /* selfie preview like a mirror; the board camera isn't mirrored */
+  .cam video.mirror { transform: scaleX(-1); }   /* selfie preview like a mirror */
   .cam .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: bold; color: #fff; text-shadow: 0 2px 20px #000; }
   .cam .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .4s; }
   .cam .flash.go { opacity: 1; transition: none; }
@@ -269,35 +269,6 @@
     </div>
   </section>
 
-  <!-- capture the board (the device's second webcam) -->
-  <section class="sheet hidden" id="sheet-board" aria-labelledby="h-board">
-    <div class="sheet-head"><button class="back" data-back></button><h2 id="h-board" data-t="board_title"></h2></div>
-    <div class="sheet-body">
-      <div class="cam">
-        <video id="boardVideo" autoplay playsinline muted></video>
-        <img id="boardShot" class="hidden" alt="">
-        <div class="camnote hidden" id="boardNote"></div>
-        <div class="count hidden" id="boardCount" aria-live="assertive"></div>
-        <div class="flash" id="boardFlash"></div>
-      </div>
-      <div class="col box" id="boardCtrl" style="justify-content:space-between">
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <p class="lead" data-t="board_lead"></p>
-          <p class="small hidden" id="boardOne" data-t="board_one"></p>
-        </div>
-        <button class="btn blue" style="height:72px" id="boardShoot"></button>
-      </div>
-      <div class="col box hidden" id="boardDone" style="align-items:center;gap:10px;padding:14px 16px">
-        <div class="qr" style="width:170px;height:170px;padding:8px" id="boardQr"></div>
-        <p class="small" style="text-align:center;color:var(--text)" id="boardExp"></p>
-        <div style="display:flex;gap:10px;width:100%;margin-top:auto">
-          <button class="btn line" style="flex:1;height:56px" id="boardRetake"></button>
-          <button class="btn blue" style="flex:1;height:56px" data-back data-t="done"></button>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- exam mode: choose the length -->
   <section class="sheet hidden" id="sheet-exam" aria-labelledby="h-exam">
     <div class="sheet-head"><button class="back" data-back></button><h2 id="h-exam" data-t="exam_title"></h2></div>
@@ -438,20 +409,17 @@
       t_sound_locked: "Only while the room is booked.", book_first: "Book first",
       t_selfie: "Selfie", t_selfie_p: "Group photo, download by QR code.",
       t_break: "Break", t_break_p: "Step out and keep the room.", t_break_on: "{m} min left.",
-      t_board: "Board", t_board_p: "Photo of the board, download by QR code.",
       t_exam: "Exam mode", t_exam_p: "A big timer showing the time left.", t_exam_on: "Running: {m} min left.",
-      board_title: "Capture the board", board_lead: "Uses the camera that faces the board. The photo is taken three seconds after you press the button.",
-      board_shoot: "Capture the board", board_one: "Only one camera found: using it.",
       exam_title: "Exam mode", exam_lead: "Students see the time left in large numbers. Ending the exam needs a long press, so nobody ends it by accident.",
       exam_start: "Start the exam", exam_ends: "Ends at {t}", exam_label: "Exam · ends at {t}", exam_left: "Time left",
       exam_over: "Time is up. Please put your pens down.", exam_hold: "Hold to end the exam",
       mic: "Voice commands: say \"Jarvis\" and what you want. Speech is recognised on this device.",
       mic_cloud: "Voice commands: say \"Jarvis\" and what you want. Uses the browser's online speech service.",
-      v_book: "Opening Book room…", v_booked: "This room is already booked.", v_board: "Capturing the board…",
+      v_book: "Opening Book room…", v_booked: "This room is already booked.",
       v_selfie: "Taking a selfie…", v_break: "Opening Take a break…", v_exam: "Opening Exam mode…", v_sound: "Opening Sounds…",
       v_play: "Playing {s}…", v_stop: "Sound off.", v_locked: "Sounds only work while the room is booked.",
       v_what: "Sorry, I didn't get that.",
-      v_help: "Try: \"Jarvis, book the room\", \"Jarvis, take a selfie\", \"Jarvis, take a picture of the board\", \"Jarvis, start a break\", \"Jarvis, play rain\", \"Jarvis, stop the sound\", \"Jarvis, exam mode\".",
+      v_help: "Try: \"Jarvis, book the room\", \"Jarvis, take a selfie\", \"Jarvis, start a break\", \"Jarvis, play rain\", \"Jarvis, stop the sound\", \"Jarvis, exam mode\".",
       book_title: "Book this room", book_lead: "Point your phone camera at the code. It opens this room on the booking website.",
       book_now_label: "Right now", book_free: "Free", book_until: "Booked until {t}",
       sound_title: "Soundscapes", playing: "Playing", vol_down: "Quieter", vol_up: "Louder",
@@ -489,20 +457,17 @@
       t_sound_locked: "Nur während der Raum gebucht ist.", book_first: "Erst buchen",
       t_selfie: "Selfie", t_selfie_p: "Gruppenfoto per QR-Code laden.",
       t_break: "Pause", t_break_p: "Kurz raus, Raum behalten.", t_break_on: "Noch {m} Min.",
-      t_board: "Tafel", t_board_p: "Foto der Tafel per QR-Code laden.",
       t_exam: "Prüfungsmodus", t_exam_p: "Großer Timer mit der restlichen Zeit.", t_exam_on: "Läuft: noch {m} Min.",
-      board_title: "Tafel fotografieren", board_lead: "Nutzt die Kamera, die auf die Tafel zeigt. Das Foto wird drei Sekunden nach dem Drücken gemacht.",
-      board_shoot: "Tafel fotografieren", board_one: "Nur eine Kamera gefunden: sie wird benutzt.",
       exam_title: "Prüfungsmodus", exam_lead: "Die Studierenden sehen die restliche Zeit in großen Zahlen. Beenden geht nur mit langem Drücken, damit es niemand versehentlich beendet.",
       exam_start: "Prüfung starten", exam_ends: "Endet um {t}", exam_label: "Prüfung · endet um {t}", exam_left: "Restzeit",
       exam_over: "Die Zeit ist um. Bitte Stifte weglegen.", exam_hold: "Gedrückt halten zum Beenden",
       mic: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Die Sprache wird auf diesem Gerät erkannt.",
       mic_cloud: "Sprachbefehle: \"Jarvis\" und den Wunsch sagen. Nutzt den Online-Sprachdienst des Browsers.",
-      v_book: "Raum buchen wird geöffnet…", v_booked: "Dieser Raum ist schon gebucht.", v_board: "Die Tafel wird fotografiert…",
+      v_book: "Raum buchen wird geöffnet…", v_booked: "Dieser Raum ist schon gebucht.",
       v_selfie: "Selfie wird gemacht…", v_break: "Pause wird geöffnet…", v_exam: "Prüfungsmodus wird geöffnet…", v_sound: "Klänge werden geöffnet…",
       v_play: "{s} läuft…", v_stop: "Klang aus.", v_locked: "Klänge gibt es nur, während der Raum gebucht ist.",
       v_what: "Das habe ich nicht verstanden.",
-      v_help: "Zum Beispiel: \"Jarvis, Raum buchen\", \"Jarvis, Selfie\", \"Jarvis, Foto von der Tafel\", \"Jarvis, Pause\", \"Jarvis, Regen\", \"Jarvis, Klang aus\", \"Jarvis, Prüfungsmodus\".",
+      v_help: "Zum Beispiel: \"Jarvis, Raum buchen\", \"Jarvis, Selfie\", \"Jarvis, Pause\", \"Jarvis, Regen\", \"Jarvis, Klang aus\", \"Jarvis, Prüfungsmodus\".",
       book_title: "Raum buchen", book_lead: "Handykamera auf den Code richten. Er öffnet diesen Raum auf der Buchungsseite.",
       book_now_label: "Gerade", book_free: "Frei", book_until: "Gebucht bis {t}",
       sound_title: "Klangwelten", playing: "Läuft", vol_down: "Leiser", vol_up: "Lauter",
@@ -554,7 +519,6 @@
     brown: '<path d="M3 12c3-4 5 4 9 0s6 4 9 0"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     lock: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-    board: '<rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20l4-4 4 4M7 8h6M7 11h9"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>',
     mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/>'
   };
@@ -635,7 +599,7 @@
   // (The backend's "partial" also covers people sitting in a room nobody booked, so the status alone can't decide.)
   const ITEMS = [
     { id: "room", icon: "door" }, { id: "book", icon: "qr" }, { id: "break", icon: "coffee" },
-    { id: "sound", icon: "music" }, { id: "selfie", icon: "camera" }, { id: "board", icon: "board" }, { id: "exam", icon: "timer" }
+    { id: "sound", icon: "music" }, { id: "selfie", icon: "camera" }, { id: "exam", icon: "timer" }
   ];
   const roomBooked = () => !!S && (S.bookings_now || []).length > 0;
   const roomFree = () => !!S && !roomBooked() && !["closed", "unbookable"].includes(S.status);
@@ -911,30 +875,17 @@
   $("volDown").addEventListener("click", () => vol(-10));
   $("volUp").addEventListener("click", () => vol(10));
 
-  /* ---------- cameras: the selfie (this computer's webcam) and the board (its second webcam) ----------
-     Both: live preview, 3-2-1, photo uploaded (POST .../selfie with the image, kept 10 min), QR code to download it.
-     No webcam at all: the board camera's newest frame (backend). Board: the second camera the browser lists, or the one
-     whose name contains ?boardcam=<text>; with only one camera it uses that one and says so. */
-  const BOARD_CAM = (params.get("boardcam") || "").toLowerCase();
-  function Shooter(sheet, ids, { board = false } = {}) {
+  /* ---------- selfie: this computer's webcam ----------
+     Live preview, 3-2-1, photo uploaded (POST .../selfie with the image, kept 10 min), QR code to download it.
+     No webcam at all: the board camera's newest frame (backend). */
+  function Shooter(sheet, ids) {
     const el = (k) => $(ids[k]), video = el("video");
     let stream = null, timer = 0, noCam = false;
-    async function open() {
-      const size = board ? { width: 1280, height: 720 } : { width: 640, height: 480 };   // the board needs legible text
-      let s = await navigator.mediaDevices.getUserMedia({ video: size, audio: false });
-      if (!board) return s;
-      const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
-      const want = BOARD_CAM ? cams.find((c) => c.label.toLowerCase().includes(BOARD_CAM)) : cams[1];
-      el("one").classList.toggle("hidden", cams.length > 1);
-      if (!want || s.getVideoTracks()[0].getSettings().deviceId === want.deviceId) return s;
-      s.getTracks().forEach((tr) => tr.stop());
-      return navigator.mediaDevices.getUserMedia({ video: { ...size, deviceId: { exact: want.deviceId } }, audio: false });
-    }
     async function start() {
       noCam = false;
       el("note").textContent = t("cam_starting"); el("note").classList.remove("hidden");
       try {
-        stream = await open();
+        stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 }, audio: false });
         if (openSheet !== sheet) { stop(); return; }
         video.srcObject = stream; video.classList.remove("hidden"); el("note").classList.add("hidden");
       } catch {
@@ -967,7 +918,7 @@
         const cv = document.createElement("canvas"); cv.width = video.videoWidth || 640; cv.height = video.videoHeight || 480;
         // a mirrored preview is like a mirror; the photo itself isn't, so text in it reads normally
         cv.getContext("2d").drawImage(video, 0, 0, cv.width, cv.height);
-        const data = cv.toDataURL("image/jpeg", board ? 0.9 : 0.85);
+        const data = cv.toDataURL("image/jpeg", 0.85);
         el("shot").src = data; el("shot").classList.remove("hidden"); video.classList.add("hidden");
         body = { image: data.split(",")[1] };
       }
@@ -987,10 +938,7 @@
   }
   const shooters = {
     selfie: Shooter("selfie", { video: "video", shot: "shot", note: "camNote", count: "count", flash: "flash", ctrl: "selfieCtrl",
-                                done: "selfieDone", qr: "selfieQr", exp: "selfieExp", shoot: "shoot", retake: "retake" }),
-    board: Shooter("board", { video: "boardVideo", shot: "boardShot", note: "boardNote", count: "boardCount", flash: "boardFlash",
-                              ctrl: "boardCtrl", done: "boardDone", qr: "boardQr", exp: "boardExp", shoot: "boardShoot",
-                              retake: "boardRetake", one: "boardOne" }, { board: true })
+                                done: "selfieDone", qr: "selfieQr", exp: "selfieExp", shoot: "shoot", retake: "retake" })
   };
   const counting = () => Object.values(shooters).some((s) => s.counting);
 
@@ -1075,7 +1023,6 @@
   const VOICE_CLOUD = params.get("voice") === "cloud";
   const WAKE = /\b(jarvis|jarvi|jervis|javis|jarvas|tschawis)\b[\s,.:!]*/i;
   const VOICE_ACTIONS = [
-    { re: /\b(board|whiteboard|blackboard|tafel)\b/, run: () => voiceOpen("board", "v_board", true) },
     { re: /\b(selfie|photo of us|picture of us|group (photo|picture)|gruppenfoto)\b/, run: () => voiceOpen("selfie", "v_selfie", true) },
     { re: /\b(book|reserve|buchen|reservieren)\b/, run: () => roomFree() ? voiceOpen("book", "v_book") : voiceSay("v_booked") },
     { re: /\b(exam|prüfung|klausur)\b/, run: () => voiceOpen("exam", "v_exam") },
@@ -1283,8 +1230,6 @@
     document.querySelectorAll("[data-t]").forEach((el) => { el.textContent = t(el.dataset.t); });
     $("shoot").innerHTML = ic("camera") + t("shoot");
     $("retake").textContent = t("retake");
-    $("boardShoot").innerHTML = ic("board") + t("board_shoot");
-    $("boardRetake").textContent = t("retake");
     $("eStart").innerHTML = t("exam_start") + ic("arrow");
     $("eDown").setAttribute("aria-label", t("minus")); $("eUp").setAttribute("aria-label", t("plus"));
     $("examEndTxt").textContent = t("exam_hold"); $("examEnd").setAttribute("aria-label", t("exam_hold"));
