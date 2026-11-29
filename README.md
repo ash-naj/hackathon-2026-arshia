@@ -112,6 +112,10 @@ favourites); run it again for fresh data, `--clear` removes it.
 - **Gleb switch on the room display:** the "Gleb on / Gleb off" button in the display's top bar (next to "Aa"). Off:
   the backend ignores every "Okay Gleb" in that room (no answer, no "Listening…") until it is switched on again; the
   display remembers "off" and sets it again after a backend restart (`POST /api/display/{room}/voice {"on": false}`).
+- **The board's own laptop:** only one backend serves the board (display window, door light, count answers;
+  `app/hosts.py`). Normally the one started first; on the laptop that should always serve it, create an empty file
+  `board_host` in the repo folder (git ignores it) or start the backend with `BOARD_HOST=1`: then it takes the board
+  even from a backend that started earlier (the others keep their website). `BOARD_HOST=0` switches the file off.
 - **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
   selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
   the listening signal ("Listening…" on the display); the laptop's microphone records the sentence (Velxio's simulated one loses

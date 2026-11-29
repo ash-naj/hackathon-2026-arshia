@@ -3,14 +3,21 @@ serves the board: it opens the room display window and sends the door light. Ano
 teammate's laptop running the same code) still serves its own website but leaves the board alone, so the display
 doesn't pop up on every laptop and the door light doesn't get two different answers.
 
+The board's own laptop: start its backend with BOARD_HOST=1, or put an empty file named `board_host` in the repo
+folder (kept out of git). That backend serves the board even if another one started earlier: it announces itself as
+started at time 0, so every other backend (also one with older code, which only compares start times) leaves the board
+to it. BOARD_HOST=0 switches the file off.
+
 Topic: aau-hack26/backends   Payload: {"id": random per start, "since": start time (epoch s)}. Nothing else is sent.
 """
 
 import json
 import logging
+import os
 import secrets
 import threading
 import time
+from pathlib import Path
 
 log = logging.getLogger(__name__)
 TOPIC = "aau-hack26/backends"
@@ -19,7 +26,9 @@ ALIVE = 10.0         # a backend not heard for this long is gone
 SETTLE = 2 * EVERY   # after our start: wait to hear the others before taking the board
 
 ID = secrets.token_hex(4)
-SINCE = time.time()
+_flag = os.environ.get("BOARD_HOST")
+HOST = _flag == "1" if _flag in ("0", "1") else (Path(__file__).resolve().parent.parent / "board_host").exists()
+SINCE = 0.0 if HOST else time.time()   # the board's own laptop goes first
 started: float | None = None                  # time.monotonic() when announcing began (None: no MQTT, e.g. tests)
 others: dict[str, tuple[float, float]] = {}   # id -> (their start time, time.monotonic() we last heard them)
 lock = threading.Lock()
@@ -51,7 +60,7 @@ def start(publish) -> None:
     """Announces this backend every EVERY seconds with publish(topic, payload); the MQTT feed calls heard()."""
     global started
     started = time.monotonic()
-    message = json.dumps({"id": ID, "since": SINCE})
+    message = json.dumps({"id": ID, "since": SINCE, "host": HOST})
 
     def run():
         was = None
@@ -62,9 +71,11 @@ def start(publish) -> None:
                 log.exception("backend announcement not sent")
             if time.monotonic() - started >= SETTLE and leader() != was:
                 was = leader()
-                log.warning("this backend %s", "serves the board (display window, door light)" if was else
-                            "leaves the board to another backend started earlier on the same broker: no display "
-                            "window or door light from here, its website still works")
+                log.warning("this backend %s", ("serves the board (display window, door light, count answers)" +
+                                                 (", as its host (BOARD_HOST)" if HOST else "")) if was else
+                            "leaves the board to another backend (the board's host, or started earlier) on the "
+                            "same broker: no display window, door light or count answers from here, its website still "
+                            "works")
             time.sleep(EVERY)
 
     if not log.handlers:   # uvicorn doesn't show app loggers
