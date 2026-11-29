@@ -120,8 +120,10 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   counts (YOLO)`): Arshia's 96x96 person model says whether someone is there (`presence`, ~1 s per frame in Velxio, so
   a loop takes ~1.7 s instead of ~0.45 s), and while someone is there and the empty room has been seen, a very simple
   count compares an 80x60 grey picture with the empty room (brightness change taken out) and counts the person-sized
-  changed areas (`people`, at least 1; extra ~24 KB of PSRAM, a few ms). The website shows it like any count; with
-  presence only it shows "1+". The backend uses the board's count only while its own is more than 5 s old. Limits: the
+  changed areas (`people`, at least 1; extra ~24 KB of PSRAM, a few ms). It is an emergency backup only: the readings
+  carry `"backup":true`, and while the backend uses them the room's live card says "Backup count: the server's camera
+  count is down, so the board is counting by itself (less accurate)" (`backup_count` in `GET /api/rooms/{id}`); with
+  presence only the count shows as "1+". Firmware with the model always built in: 1.33 MB of the 3 MB app space. The backend uses the board's count only while its own is more than 5 s old. Limits: the
   small model looks at the centre square of the picture and misses people in dim light or at the edges; people
   sitting close together count as one. The noise level is always measured on the board, so it needs no backup.
 - **Detection on the laptop:** `app/vision.py` runs **YOLO11s** (Ultralytics, COCO classes, exported to
