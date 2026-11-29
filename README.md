@@ -3,7 +3,30 @@
 Smart campus room booking for AAU (Infineon challenge): a 3D campus map, live room status, booking with
 sharing rules, and one room (`Z.1.04`) wired to a XIAO ESP32S3 Sense board (camera + microphone, person
 model on the board), simulated in Velxio.
-Spec and API: `docs/PLAN.md`. Status per teammate: `docs/LOG.md`.
+Spec and API: `docs/PLAN.md`.
+
+## Quick start (jury: about 5 minutes)
+
+1. **Website** (Python 3.12, tested on Windows from a fresh clone):
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+   pip install -r requirements.txt  # ~1.5 min
+   uvicorn app.main:app
+   ```
+   Open http://localhost:8000 and log in as `student1@edu.aau.at` / `demo`. Every room except Z.1.04 is simulated,
+   so the map, booking, sharing, ghost release, assistant and accessibility features all work without the board.
+   `python tools/demo_data.py` fills the site with a week of bookings and ratings. Tests: `python -m pytest tests`.
+   On the first start the backend downloads the Whisper speech model (~460 MB, for the voice commands); it runs on an
+   NVIDIA GPU if there is one, else on the CPU.
+2. **The board** (room Z.1.04, simulated): on https://velxio.dev make a project with a **XIAO ESP32S3 Sense**, add
+   the four files from `firmware/xiao_sense/` (`sketch.ino`, `person_model.h`, `face_model.h`, `frame_key.h`) and
+   the libraries `Chirale_TensorFlowLite` and `PubSubClient`, optionally a NeoPixel on D1 (door light) and an NTC
+   sensor on D0 (temperature) (see "Parts to add" below), then press Run and switch on the camera and microphone
+   buttons. It talks to your backend over the public MQTT broker: Z.1.04 gets a LIVE badge and the room display
+   window opens on your laptop. Only one backend should run while the board runs.
+3. **Room display alone:** http://localhost:8000/display.html?room=Z.1.04 plus the token from `display_url.txt`
+   (written by the backend); add `&demo=1` for the demo keys.
 
 ## Setup
 
@@ -116,6 +139,10 @@ favourites); run it again for fresh data, `--clear` removes it.
   has a booking of that room running right now (they are in the room), so it shows in their My bookings and they can
   cancel it there; Gleb says "Booked Z.1.04, 15:00-16:00, for Student 1". If nobody's booking is running, it goes on
   the shared "Voice booking" account as before.
+- **The board's own laptop:** only one backend serves the board (display window, door light, count answers;
+  `app/hosts.py`). Normally the one started first; on the laptop that should always serve it, create an empty file
+  `board_host` in the repo folder (git ignores it) or start the backend with `BOARD_HOST=1`: then it takes the board
+  even from a backend that started earlier (the others keep their website). `BOARD_HOST=0` switches the file off.
 - **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
   selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
   the listening signal ("Listening…" on the display); the laptop's microphone records the sentence (Velxio's simulated one loses
@@ -150,15 +177,27 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
 - **Backup count on the board:** the backend answers every frame it counted on `aau-hack26/rooms/Z.1.04/count`.
   When those answers stop for 8 s (backend down, no key, detector broken), the board counts by itself until they come
   back (serial monitor: `COUNT: no count from the backend for 8 s, the board counts by itself` / `COUNT: the backend
-  counts (YOLO)`): Arshia's 96x96 person model says whether someone is there (`presence`, ~1 s per frame in Velxio, so
-  a loop takes ~1.7 s instead of ~0.45 s), and while someone is there and the empty room has been seen, a very simple
-  count compares an 80x60 grey picture with the empty room (brightness change taken out) and counts the person-sized
-  changed areas (`people`, at least 1; extra ~24 KB of PSRAM, a few ms). It is an emergency backup only: the readings
-  carry `"backup":true`, and while the backend uses them the room's live card says "Backup count: the server's camera
-  count is down, so the board is counting by itself (less accurate)" (`backup_count` in `GET /api/rooms/{id}`); with
-  presence only the count shows as "1+". Firmware with the model always built in: 1.33 MB of the 3 MB app space. The backend uses the board's count only while its own is more than 5 s old. Limits: the
-  small model looks at the centre square of the picture and misses people in dim light or at the edges; people
-  sitting close together count as one. The noise level is always measured on the board, so it needs no backup.
+  counts (YOLO)`) with **two small models in its own memory**, no server and no big libraries:
+  - **Seeed's Swift-YOLO face detector** (`face_model.h`, 96x96 int8, 22 M multiply-adds; zlib-compressed in flash,
+    0.67 MB, unpacked into PSRAM at start-up with a 512 KB arena) counts the **faces** (score 0.40+, overlapping boxes
+    merged);
+  - **Arshia's person model** (`person_model.h`, 96x96, 7.5 M) also catches someone facing away (score 0.35+).
+  Both look at the same 96x96 picture (the centre square of the frame). Someone is there while one of the last 3
+  results saw a face or a person; `people` = the most faces in those 3 results (at least 1). ~4 s per result in Velxio
+  (the real chip is 10-20x faster); serial monitor: `BOARD COUNT: person 0.42, faces 1 -> 1 people (3900ms)`.
+  **Tested on 568 real frames from this camera (29 Nov):** one result every ~4 s was right in ~94% of the cases (the
+  misses are the few seconds after someone arrives or leaves), **no false alarm** in 134 empty-room frames (face score
+  never above 0.03, person score never above 0.18), and the board's C code gives exactly the same face counts as the
+  reference on 114 frames. Two people side by side were counted as 2 in about half of the single pictures, as 1 in
+  most others (hence the most faces of the last 3 results). The old settings (person model at 0.70 alone plus an
+  empty-room difference count) found nobody in the same recording and counted one person as 2-3. The readings carry
+  `"backup":true` and `"faces"`, and while the backend uses them the room's live card says "Counted on the board: ..."
+  (`backup_count` in `GET /api/rooms/{id}`). The backend uses the board's count only while its own is more than 5 s
+  old. **To show it:** open the room display with `&demo=1` and press **B**: the server stops counting that room
+  (`POST /api/display/{room}/server-count {"on": false}`), the board takes over ~8 s later, B again switches the
+  server back (only one backend may run, every backend counts). Limits: faces must be turned roughly towards the
+  camera to be counted (others count as 1 together, via the person model), and only the centre square is looked at.
+  The noise level is always measured on the board, so it needs no backup.
 - **Detection on the laptop:** `app/vision.py` runs **YOLO11s** (Ultralytics, COCO classes, exported to
   `models/yolo11s_640.onnx`; on Windows onnxruntime-directml runs it on the graphics card, ~40 ms per frame, else the
   CPU, ~300 ms) on the newest frame only, so nothing queues
@@ -188,11 +227,12 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   pull-up) on **D0 (GPIO1)**; the board turns its voltage into °C (beta formula) and adds `"temp_c":21.4` to every
   reading; the room panel and the live card show it. In Velxio: add the sensor, wire VCC to **3V3**, GND to GND and
   OUT to D0, and move its slider. Without the module nothing is sent (`HAS_TEMP 0` on a real board without one).
-- Earlier on-board versions (face detector, COCO detector on the board, ~1 min per result in Velxio) are in the git
-  history and the tag `board-v1`.
+- Earlier on-board versions (Swift-YOLO Nano count, COCO detector on the board, ~1 min per result in Velxio) are in
+  the git history and the tag `board-v1`.
 
 **Velxio setup (team account).** Log in at https://velxio.dev with the team's (Gleb's) account and open the project
-**TODAREISTODO** (https://velxio.dev/gleebmat/todareistodo). It has `sketch.ino`, `person_model.h`, `frame_key.h`
+**TODAREISTODO** (https://velxio.dev/gleebmat/todareistodo). It has `sketch.ino`, `person_model.h`, `face_model.h`,
+`frame_key.h`
 and the libraries `Chirale_TensorFlowLite` and `PubSubClient` (Library Manager). GitHub is the master copy for the
 sketch: after changing it here, paste it into Velxio and save.
 
@@ -252,7 +292,7 @@ Everything below was measured in Velxio on 28 Nov; any new model has to fit it.
 | Limit | Value | What it means for a model |
 |---|---|---|
 | Chip | ESP32-S3, 2 cores at 240 MHz, 512 KB SRAM, **8 MB PSRAM**, 8 MB flash | weights and working memory (tensor arena) go in PSRAM; a few MB is fine |
-| App flash in Velxio | **3 MB** (custom `partitions.csv` is ignored); the firmware itself is ~1.4 MB | **~1.6 MB left for models**, more if zlib-compressed (int8 weights shrink ~20-30%); today: firmware 0.92 MB in total (30%), only the 0.33 MB person model on board |
+| App flash in Velxio | **3 MB** (custom `partitions.csv` is ignored); the firmware itself is ~1.4 MB | **~1.6 MB left for models**, more if zlib-compressed (int8 weights shrink ~20-30%); on board: the 0.33 MB person model and the face detector (0.83 MB, 0.67 MB compressed) for the backup count |
 | Files in Velxio | max **4 million characters** per file | a model as a C array (~3 characters per byte) must stay under ~1.3 MB compressed, or be split |
 | Network in Velxio | plain MQTT/HTTP only, **HTTPS fails** | models can't be downloaded at startup; they must be compiled in |
 | Runtime | TensorFlow Lite Micro (`Chirale_TensorFlowLite`), **int8** `.tflite` | ops known to work: CONV_2D, DEPTHWISE_CONV_2D, FULLY_CONNECTED, AVERAGE/MAX_POOL_2D, ADD, MUL, CONCATENATION, PAD, PADV2, RESIZE_NEAREST_NEIGHBOR, LOGISTIC, SOFTMAX, RESHAPE, TRANSPOSE, SPLIT_V, GATHER, QUANTIZE; int8 CONCATENATION inputs must share one scale; no custom ops (e.g. `TFLite_Detection_PostProcess`) |
@@ -268,23 +308,10 @@ Everything below was measured in Velxio on 28 Nov; any new model has to fit it.
 | Presence | Arshia's VWW 96x96 (in use) | 7.5 M | fast; yes/no only |
 | Count | Swift-YOLO Nano person 192 (tag `board-v1`) | 186 M | accurate (4/4, 2/2 on photos) but ~45 s |
 | Count | Swift-YOLO person 192 | 89 M | found only 2 of 4 people |
-| Count | Swift-YOLO face 96 (until 28 Nov) | 22 M | a few seconds, but needs faces towards the camera: missed people standing |
+| Count | Swift-YOLO face 96 (backup count on the board since 29 Nov, with the person model) | 22 M | ~3 s; needs faces towards the camera, so the person model covers people facing away |
 | Count + items | Swift-YOLO COCO 320 on the board (patched) | 189 M | 80 classes incl. person; ~95 s per result in Velxio: too slow |
 | Count + items | YOLO11n 320 on the laptop | 3.3 G FLOPs | ~20 ms; fine for 1-2 people, but 0 of 12 on crowd pictures; few items |
 | Count + items | **YOLO11s 640 on the laptop (in use)** | 21.5 G FLOPs | ~150 ms; 8/8, 12/12, 32/32 on crowd pictures; on coco128 at webcam size 2x the items of 11n at 320 |
 | Count + items | YOLO11m 640 on the laptop | 68 G FLOPs | ~400 ms; a few more items, no better count |
 | Items | EfficientDet-Lite0/2, SSD MobileNet | 400 M+ | too big; custom post-processing op |
 | Items | FOMO 96x96 (Edge Impulse) | ~5 M | fastest, but no pretrained one for these classes: needs training |
-
-## Graphify (code knowledge graph, saves AI tokens)
-
-Install once on your machine, then run the setup inside this repo:
-
-```bash
-pip install graphifyy          # or: uv tool install graphifyy
-graphify install --platform claude
-graphify claude install        # adds Claude hooks to your local .claude/settings.json
-graphify hook install          # keeps the graph updated after each commit
-```
-
-Restart Claude Code afterwards. The graph lives in `graphify-out/`.

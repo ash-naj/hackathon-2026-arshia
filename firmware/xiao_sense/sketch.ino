@@ -5,13 +5,15 @@
 // encrypted (AES-128-CTR) over MQTT to aau-hack26/rooms/<room>/frame, a few per second. The backend
 // (app/vision.py) runs YOLO11n on it: people count and left items, on the website about a second later.
 // The backend answers every frame it counted on aau-hack26/rooms/<room>/count. When those answers stop for 8 s
-// (backend down, no key, detector broken) or there is no frame_key.h at all, the board counts by itself (backup):
-// Arshia's 96x96 person model (person_model.h) says whether someone is there (~1 s per frame in Velxio), and a
-// very simple count compares an 80x60 grey picture with the empty room and counts the big changed areas.
+// (backend down, no key, detector broken) or there is no frame_key.h at all, the board counts by itself (backup),
+// with two small models in its own memory, no server and no big libraries: Seeed's Swift-YOLO face detector
+// (face_model.h, 96x96, 22 M multiply-adds) counts the faces, and Arshia's person model (person_model.h, 96x96,
+// 7.5 M) also catches people who face away. ~4 s per result in Velxio (the real chip is 10-20x faster).
+// Tested on 568 real frames of this camera: ~94% of the results right, no false alarm in an empty room.
 // The noise level is always measured here on the board; the backend only stores it.
 // Noise: PDM microphone level (approximate: silence ~30 dB, full scale ~90 dB), every loop, as JSON on
-// aau-hack26/rooms/<room>/readings: {"room_id":"Z.1.04","noise_db":47.0} (+ "backup":true, "presence",
-// "person_score","people" while the board counts by itself).
+// aau-hack26/rooms/<room>/readings: {"room_id":"Z.1.04","noise_db":47.0} (+ "backup":true, "person_score",
+// "faces","presence","people" while the board counts by itself).
 // Voice commands ("Okay Gleb, play rain"): the microphone is read all the time in its own task; when it gets clearly
 // louder than the room's background, that speech (from 0.5 s before, until 0.8 s of quiet, at most 8 s) goes
 // encrypted like the frames to aau-hack26/rooms/<room>/audio, 16 kHz 16-bit, in 0.5 s pieces. The backend
@@ -28,7 +30,7 @@
 // Room temperature: an NTC thermometer module (Velxio "NTC Temperature Sensor": 10 kOhm at 25 C, beta 3950, 10 kOhm
 // pull-up; VCC to 3V3, GND to GND, OUT to D0 = GPIO1) adds "temp_c" to every reading. In Velxio an unwired pin reads
 // 0, so nothing is sent without one; on a real board without the module set HAS_TEMP 0 (a loose pin reads noise).
-// Libraries: Chirale_TensorFlowLite, PubSubClient. Files: sketch.ino + person_model.h (+ frame_key.h).
+// Libraries: Chirale_TensorFlowLite, PubSubClient. Files: sketch.ino + person_model.h + face_model.h (+ frame_key.h).
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <ESP_I2S.h>
@@ -41,6 +43,14 @@
 #include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
 #include "tensorflow/lite/schema/schema_generated.h"
 #include "person_model.h"
+#include "face_model.h"                       // zlib-compressed in flash, unpacked into PSRAM at startup
+#if __has_include("miniz.h")                 // the ROM decompressor's header moved between ESP-IDF versions
+#include "miniz.h"
+#elif __has_include("rom/miniz.h")
+#include "rom/miniz.h"
+#else
+#include "esp32s3/rom/miniz.h"
+#endif
 #define HAS_DISPLAY 1   // 0: no display window for this room
 #define SEND_SPEECH 0   // 1 on a real board: stream speech for voice commands (0: Velxio, see above)
 #define HAS_TEMP 1      // 0: no NTC thermometer on D0
@@ -55,8 +65,9 @@ const char* ROOM_ID = "Z.1.04";
 const char* MQTT_HOST = "broker.hivemq.com";   // public broker: frames are encrypted, readings are not secret
 const int MQTT_PORT = 1883;
 const uint32_t FRAME_EVERY_MS = 250;         // at most ~4 frames per second
-const float ARRIVAL_SCORE = 0.70;            // backup model: one frame this sure = present
-const float VOTE_SCORE = 0.60;               // ... or 2 of the last 3 frames at least this sure
+const float FACE_SCORE = 0.40;               // backup: a face detector box this sure is a person
+const float PERSON_SCORE = 0.35;             // backup: or the person model this sure (someone facing away)
+const int HOLD = 3;                          // backup: present while one of the last 3 results saw someone
 const int LIGHT_PIN = 2;                     // D1: WS2812 data in
 const int USER_LED = 21;                     // the XIAO's orange LED, on when LOW
 const uint32_t LIGHT_STALE_MS = 15000;       // no word from the backend for this long = offline
@@ -91,17 +102,11 @@ const size_t SEALED_MAX = 64 * 1024;
 const int ARENA_SIZE = 160 * 1024;
 uint8_t* arena = nullptr;
 tflite::MicroInterpreter* interpreter = nullptr;
-bool votes[3] = {false, false, false};
-int voteIdx = 0;
-
-// Backup head count: an 80x60 grey picture compared with the empty room (all in PSRAM, ~24 KB).
-const int GW = 80, GH = 60, GN = GW * GH;
-const int DIFF = 28;                         // grey levels (0-255) a pixel must differ from the empty room
-const int MIN_BLOB = 72;                     // pixels (1.5% of the picture) for a changed area to count as a person
-const int MAX_PEOPLE = 8;
-uint8_t *grey = nullptr, *emptyRoom = nullptr, *changed = nullptr;
-uint16_t* todo = nullptr;                    // pixel stack for the area search (each pixel at most once)
-bool emptyKnown = false;                     // seen the room empty at least once (needed for a count)
+tflite::MicroInterpreter* faceModel = nullptr;   // face detector (backup count), weights + arena in PSRAM
+const int FACE_ARENA = 512 * 1024;
+bool seenRecent[HOLD] = {};                  // backup: did each of the last HOLD results see someone ...
+int facesRecent[HOLD] = {};                  // ... and how many faces
+int recentIdx = 0;
 
 bool startCamera() {
   camera_config_t c = {};
@@ -168,90 +173,129 @@ float personScore(camera_fb_t* fb) {
       for (int c = 0; c < 3; c++) in[3 * (y * IMG + x) + c] = (int8_t)(s[c] / n - 128);
     }
   }
+  // the face detector takes the same picture; copied before Invoke(), which may reuse the input's memory
+  if (faceModel) memcpy(faceModel->input(0)->data.int8, in, IMG * IMG * 3);
   if (interpreter->Invoke() != kTfLiteOk) return -1;
   TfLiteTensor* out = interpreter->output(0);
   return (out->data.int8[1] - out->params.zero_point) * out->params.scale;   // index 1 = person
 }
 
-// --- backup head count (begin) ---
-// Grey 80x60 picture of a BGR frame (w x h): every cell is the average of its block of pixels.
-void toGrey(const uint8_t* bgr, int w, int h, uint8_t* out) {
-  for (int y = 0; y < GH; y++) {
-    const int y0 = y * h / GH, y1 = (y + 1) * h / GH;
-    for (int x = 0; x < GW; x++) {
-      const int x0 = x * w / GW, x1 = (x + 1) * w / GW;
-      uint32_t sum = 0, n = 0;
-      for (int yy = y0; yy < y1; yy++)
-        for (int xx = x0; xx < x1; xx++, n++) {
-          const uint8_t* p = bgr + 3 * (yy * w + xx);
-          sum += (29u * p[0] + 150u * p[1] + 77u * p[2]) >> 8;   // blue, green, red weights (add up to 256)
-        }
-      out[y * GW + x] = n ? (uint8_t)(sum / n) : 0;
-    }
+// Unpacks a zlib-compressed model from flash into 16-byte aligned PSRAM (the ESP32-S3 ROM decompressor).
+uint8_t* unpack(const unsigned char* z, size_t zBytes, size_t bytes) {
+  uint8_t* buf = (uint8_t*)heap_caps_aligned_alloc(16, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  tinfl_decompressor* d = (tinfl_decompressor*)malloc(sizeof(tinfl_decompressor));   // ~11 KB: too big for the stack
+  if (!buf || !d) {
+    free(buf);
+    free(d);
+    return nullptr;
   }
+  tinfl_init(d);
+  size_t in = zBytes, out = bytes;
+  tinfl_status st = tinfl_decompress(d, z, &in, buf, buf, &out,
+                                     TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+  free(d);
+  if (st == TINFL_STATUS_DONE && out == bytes) return buf;
+  free(buf);
+  return nullptr;
 }
 
-// Number of person-sized changed areas between the picture and the empty room. The whole picture's brightness
-// change is taken out first (the camera's exposure), every changed pixel is grown by one pixel so the parts of one
-// person join up, and areas smaller than MIN_BLOB are ignored.
-int countAreas(const uint8_t* now, const uint8_t* empty, uint8_t* mark, uint16_t* stack) {
-  int32_t shift = 0;
-  for (int i = 0; i < GN; i++) shift += (int32_t)now[i] - empty[i];
-  shift /= GN;
-  for (int i = 0; i < GN; i++) {
-    const int32_t d = (int32_t)now[i] - empty[i] - shift;
-    mark[i] = (d > DIFF || d < -DIFF) ? 1 : 0;
-  }
-  for (int y = 0; y < GH; y++)                       // grow: neighbours of a changed pixel become 2
-    for (int x = 0; x < GW; x++) {
-      if (mark[y * GW + x] != 1) continue;
-      for (int dy = -1; dy <= 1; dy++)
-        for (int dx = -1; dx <= 1; dx++) {
-          const int yy = y + dy, xx = x + dx;
-          if (yy >= 0 && yy < GH && xx >= 0 && xx < GW && mark[yy * GW + xx] == 0) mark[yy * GW + xx] = 2;
-        }
-    }
-  int people = 0;
-  for (int i = 0; i < GN; i++) {                     // connected areas (4 neighbours), each pixel visited once
-    if (!mark[i]) continue;
-    int top = 0, area = 0;
-    stack[top++] = (uint16_t)i;
-    mark[i] = 0;
-    while (top > 0) {
-      const int p = stack[--top], x = p % GW, y = p / GW;
-      area++;
-      if (x > 0 && mark[p - 1]) { mark[p - 1] = 0; stack[top++] = (uint16_t)(p - 1); }
-      if (x < GW - 1 && mark[p + 1]) { mark[p + 1] = 0; stack[top++] = (uint16_t)(p + 1); }
-      if (y > 0 && mark[p - GW]) { mark[p - GW] = 0; stack[top++] = (uint16_t)(p - GW); }
-      if (y < GH - 1 && mark[p + GW]) { mark[p + GW] = 0; stack[top++] = (uint16_t)(p + GW); }
-    }
-    if (area >= MIN_BLOB) people++;
-  }
-  return people < MAX_PEOPLE ? people : MAX_PEOPLE;
+// Seeed's Swift-YOLO face detector (ran on this board until 28 Nov): same 96x96 RGB int8 input as the person model.
+bool startFaces() {
+  uint8_t* model = unpack(g_face_model_z, FACE_MODEL_Z_BYTES, FACE_MODEL_BYTES);
+  uint8_t* mem = (uint8_t*)heap_caps_aligned_alloc(16, FACE_ARENA, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (!model || !mem) return false;
+  static tflite::MicroMutableOpResolver<13> ops;
+  ops.AddConv2D();
+  ops.AddPad();
+  ops.AddPadV2();
+  ops.AddAdd();
+  ops.AddMul();
+  ops.AddConcatenation();
+  ops.AddMaxPool2D();
+  ops.AddResizeNearestNeighbor();
+  ops.AddLogistic();
+  ops.AddTranspose();
+  ops.AddReshape();
+  ops.AddSplitV();
+  ops.AddQuantize();
+  static tflite::MicroInterpreter interp(tflite::GetModel(model), ops, mem, FACE_ARENA);
+  if (interp.AllocateTensors() != kTfLiteOk) return false;
+  TfLiteTensor* in = interp.input(0);
+  if (in->bytes != (size_t)IMG * IMG * 3 || in->type != kTfLiteInt8) return false;
+  faceModel = &interp;
+  return true;
 }
-// --- backup head count (end) ---
 
-// The board counts by itself (emergency backup only: less accurate than the backend's YOLO): presence from the
-// person model; while someone is there and the empty room is known, a head count from the changed areas (at least 1).
-// Adds presence/person_score/people and "backup":true to the reading, so the website can say it is a backup count.
+// Overlap of two boxes given as centre x, centre y, width, height.
+float iou(const float* a, const float* b) {
+  const float w = min(a[0] + a[2] / 2, b[0] + b[2] / 2) - max(a[0] - a[2] / 2, b[0] - b[2] / 2);
+  const float h = min(a[1] + a[3] / 2, b[1] + b[3] / 2) - max(a[1] - a[3] / 2, b[1] - b[3] / 2);
+  if (w <= 0 || h <= 0) return 0;
+  return w * h / (a[2] * a[3] + b[2] * b[3] - w * h);
+}
+
+// Faces in the picture the person model just saw (personScore() put it into this model's input too: both take 96x96
+// RGB, pixel - 128). Output rows are [x, y, w, h, score 0..100]; overlapping boxes of one face are merged
+// (non-maximum suppression).
+int countFaces() {
+  if (faceModel->Invoke() != kTfLiteOk) return -1;
+  TfLiteTensor* out = faceModel->output(0);
+  const int rows = out->dims->data[1], cols = out->dims->data[2];
+  const float s = out->params.scale;
+  const int zp = out->params.zero_point;
+  const int MAX_BOXES = 32;
+  static float boxes[MAX_BOXES][5];
+  int nb = 0;
+  for (int r = 0; r < rows; r++) {
+    const int8_t* d = out->data.int8 + r * cols;
+    const float score = (d[4] - zp) * s / 100.0f;
+    if (score < FACE_SCORE) continue;
+    int at = nb < MAX_BOXES ? nb++ : -1;
+    if (at < 0) {                                // full: replace the weakest box if this one is stronger
+      at = 0;
+      for (int i = 1; i < MAX_BOXES; i++) if (boxes[i][4] < boxes[at][4]) at = i;
+      if (boxes[at][4] >= score) continue;
+    }
+    for (int c = 0; c < 4; c++) boxes[at][c] = (d[c] - zp) * s;
+    boxes[at][4] = score;
+  }
+  static bool used[MAX_BOXES];
+  memset(used, 0, sizeof used);
+  int faces = 0;
+  for (;;) {                                     // greedy: strongest box, drop the ones that overlap it
+    int best = -1;
+    for (int i = 0; i < nb; i++) if (!used[i] && (best < 0 || boxes[i][4] > boxes[best][4])) best = i;
+    if (best < 0) break;
+    used[best] = true;
+    faces++;
+    for (int i = 0; i < nb; i++) if (!used[i] && iou(boxes[i], boxes[best]) > 0.45f) used[i] = true;
+  }
+  return faces;
+}
+
+// The board counts by itself (backup while the backend's YOLO count is missing), all on the chip: the face detector
+// counts faces, the person model also catches someone facing away. Present while one of the last HOLD results saw
+// someone; people = the most faces in those results (at least 1). Adds "backup":true, person_score, faces, presence
+// and people to the reading, so the website can say the board counts by itself.
 void boardCount(camera_fb_t* fb, String& json) {
-  const float score = personScore(fb);              // also leaves the frame in rgb
+  const uint32_t t0 = millis();
+  const float score = personScore(fb);              // also fills the 96x96 input both models use
   if (score < 0) return;
-  votes[voteIdx++ % 3] = score >= VOTE_SCORE;
-  const int sure = votes[0] + votes[1] + votes[2];
-  const bool present = score >= ARRIVAL_SCORE || sure >= 2;
-  json += ",\"backup\":true,\"person_score\":" + String(score, 2) + ",\"presence\":" + (present ? "true" : "false");
-  if (!grey || !emptyRoom || !changed || !todo) return;
-  toGrey(rgb, FW, FH, grey);
-  if (!present && sure == 0) {                       // empty in the last 3 frames: remember what empty looks like
-    if (!emptyKnown) memcpy(emptyRoom, grey, GN);
-    else for (int i = 0; i < GN; i++) emptyRoom[i] = (uint8_t)((3 * emptyRoom[i] + grey[i] + 2) / 4);
-    emptyKnown = true;
+  const int faces = faceModel ? max(countFaces(), 0) : 0;
+  seenRecent[recentIdx] = faces > 0 || score >= PERSON_SCORE;
+  facesRecent[recentIdx] = faces > 0 ? faces : 0;
+  recentIdx = (recentIdx + 1) % HOLD;
+  bool present = false;
+  int most = 0;
+  for (int i = 0; i < HOLD; i++) {
+    present = present || seenRecent[i];
+    most = max(most, facesRecent[i]);
   }
-  if (present && emptyKnown) {
-    const int n = countAreas(grey, emptyRoom, changed, todo);
-    json += ",\"people\":" + String(n > 0 ? n : 1);
-  }
+  const int people = present ? max(most, 1) : 0;
+  json += ",\"backup\":true,\"person_score\":" + String(score, 2) + ",\"faces\":" + String(faces) +
+          ",\"presence\":" + (present ? "true" : "false") + ",\"people\":" + String(people);
+  Serial.printf("BOARD COUNT: person %.2f, faces %d -> %d people (%lums)\n", score, faces, people,
+                (unsigned long)(millis() - t0));
 }
 
 // --- microphone: read all the time in its own task (noise level + speech for voice commands) ---
@@ -495,11 +539,9 @@ void setup() {
   if (camOk) Serial.printf("CAM OK (%dx%d)\n", FW, FH);
   else Serial.println("CAM FAILED");
   modelOk = startModel();                            // the board's own count: backup, or the only one without a key
-  grey = (uint8_t*)heap_caps_malloc(GN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  emptyRoom = (uint8_t*)heap_caps_malloc(GN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  changed = (uint8_t*)heap_caps_malloc(GN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  todo = (uint16_t*)heap_caps_malloc(GN * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   Serial.println(modelOk ? "MODEL OK (the board's own count)" : "MODEL FAILED");
+  if (modelOk && !startFaces()) faceModel = nullptr;
+  Serial.println(faceModel ? "FACES OK (the board's own head count)" : "FACES FAILED (person model only)");
   if (SEND_FRAMES) Serial.println("FRAMES ON: the backend counts people and items; the board counts if it goes quiet");
   mic.setPinsPdmRx(42, 41);
   micOk = mic.begin(I2S_MODE_PDM_RX, RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
