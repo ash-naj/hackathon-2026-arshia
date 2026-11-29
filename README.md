@@ -3,7 +3,30 @@
 Smart campus room booking for AAU (Infineon challenge): a 3D campus map, live room status, booking with
 sharing rules, and one room (`Z.1.04`) wired to a XIAO ESP32S3 Sense board (camera + microphone, person
 model on the board), simulated in Velxio.
-Spec and API: `docs/PLAN.md`. Status per teammate: `docs/LOG.md`.
+Spec and API: `docs/PLAN.md`.
+
+## Quick start (jury: about 5 minutes)
+
+1. **Website** (Python 3.12, tested on Windows from a fresh clone):
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+   pip install -r requirements.txt  # ~1.5 min
+   uvicorn app.main:app
+   ```
+   Open http://localhost:8000 and log in as `student1@edu.aau.at` / `demo`. Every room except Z.1.04 is simulated,
+   so the map, booking, sharing, ghost release, assistant and accessibility features all work without the board.
+   `python tools/demo_data.py` fills the site with a week of bookings and ratings. Tests: `python -m pytest tests`.
+   On the first start the backend downloads the Whisper speech model (~460 MB, for the voice commands); it runs on an
+   NVIDIA GPU if there is one, else on the CPU.
+2. **The board** (room Z.1.04, simulated): on https://velxio.dev make a project with a **XIAO ESP32S3 Sense**, add
+   the four files from `firmware/xiao_sense/` (`sketch.ino`, `person_model.h`, `face_model.h`, `frame_key.h`) and
+   the libraries `Chirale_TensorFlowLite` and `PubSubClient`, optionally a NeoPixel on D1 (door light) and an NTC
+   sensor on D0 (temperature) (see "Parts to add" below), then press Run and switch on the camera and microphone
+   buttons. It talks to your backend over the public MQTT broker: Z.1.04 gets a LIVE badge and the room display
+   window opens on your laptop. Only one backend should run while the board runs.
+3. **Room display alone:** http://localhost:8000/display.html?room=Z.1.04 plus the token from `display_url.txt`
+   (written by the backend); add `&demo=1` for the demo keys.
 
 ## Setup
 
@@ -288,16 +311,3 @@ Everything below was measured in Velxio on 28 Nov; any new model has to fit it.
 | Count + items | YOLO11m 640 on the laptop | 68 G FLOPs | ~400 ms; a few more items, no better count |
 | Items | EfficientDet-Lite0/2, SSD MobileNet | 400 M+ | too big; custom post-processing op |
 | Items | FOMO 96x96 (Edge Impulse) | ~5 M | fastest, but no pretrained one for these classes: needs training |
-
-## Graphify (code knowledge graph, saves AI tokens)
-
-Install once on your machine, then run the setup inside this repo:
-
-```bash
-pip install graphifyy          # or: uv tool install graphifyy
-graphify install --platform claude
-graphify claude install        # adds Claude hooks to your local .claude/settings.json
-graphify hook install          # keeps the graph updated after each commit
-```
-
-Restart Claude Code afterwards. The graph lives in `graphify-out/`.
