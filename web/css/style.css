@@ -1207,3 +1207,6 @@ html.dyslexic body { font-family: var(--font-body); letter-spacing: 0; line-heig
 .step-btn { padding-inline: 8px; }
 .step-btn .ic { width: 17px; height: 17px; }
 .step-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+/* the board is counting by itself (emergency backup) */
+.board-backup { margin: 6px 0 0; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--text);
+  background: color-mix(in srgb, var(--shared) 14%, transparent); }

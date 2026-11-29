@@ -850,6 +850,7 @@ function boardCard(r) {
     ${line ? `<div class="muted small">${t("board_minute")}</div><svg class="noise-line" viewBox="0 0 120 30" preserveAspectRatio="none"><polyline points="${line}"/></svg>` : ""}
     ${r.light ? `<div class="board-light"><span class="door-led ${esc(r.light)}"></span>
       <span class="muted small">${t("board_light")}: <b>${esc(t(`light_${r.light}`))}</b></span></div>` : ""}
+    ${r.backup_count ? `<p class="small board-backup">${ic("info")} ${esc(t("board_backup"))}</p>` : ""}
     <p class="muted small board-hw">${t("board_hw")}</p>
   </div>`;
 }

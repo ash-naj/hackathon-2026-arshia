@@ -70,3 +70,46 @@ def test_camera_count_overrules_board_presence(app_env):
     state = room(c, "V.1.07a")
     assert state["people"] == 2 and state["noise_db"] == 44
     main.vision_at.clear()
+
+
+def test_every_camera_count_is_confirmed_to_the_board(app_env, monkeypatch):
+    sent = []
+
+    class Client:
+        def publish(self, topic, payload, qos, retain):
+            sent.append((topic, payload, retain))
+
+    from app import mqtt_feed
+    monkeypatch.setattr(mqtt_feed, "_client", Client())
+    assert main.vision_reading("V.1.07a", 3, 0)
+    assert sent == [("aau-hack26/rooms/V.1.07a/count", '{"people": 3}', False)]
+    main.vision_at.clear()
+
+
+def test_board_count_is_used_when_the_camera_detector_is_quiet(app_env, monkeypatch):
+    c = TestClient(main.app)
+    assert main.vision_reading("V.1.07a", 2, 0)
+    c.post("/api/readings", json={"room_id": "V.1.07a", "presence": True, "people": 4, "noise_db": 44})
+    assert room(c, "V.1.07a")["people"] == 2                     # the detector counted just now: it wins
+    main.vision_at["V.1.07a"] = main.vision_at["V.1.07a"] - main.VISION_FRESH   # the detector went quiet
+    c.post("/api/readings", json={"room_id": "V.1.07a", "presence": True, "people": 4, "noise_db": 44})
+    assert room(c, "V.1.07a")["people"] == 4                     # the board's own count is used
+    c.post("/api/readings", json={"room_id": "V.1.07a", "presence": True, "noise_db": 44})
+    state = room(c, "V.1.07a")
+    assert state["people"] == 1 and state["counted"] is False   # presence only (no empty room yet): shown as 1+
+    main.vision_at.clear()
+
+
+def test_backup_count_is_shown_only_while_it_is_used(app_env):
+    c = TestClient(main.app)
+    detail = lambda: c.get("/api/rooms/V.1.07a").json()["backup_count"]
+    assert main.vision_reading("V.1.07a", 2, 0)
+    c.post("/api/readings", json={"room_id": "V.1.07a", "backup": True, "presence": True, "people": 3})
+    assert detail() is False                                     # the detector counted just now: backup ignored
+    main.vision_at["V.1.07a"] = main.vision_at["V.1.07a"] - main.VISION_FRESH
+    c.post("/api/readings", json={"room_id": "V.1.07a", "backup": True, "presence": True, "people": 3})
+    assert detail() is True and room(c, "V.1.07a")["people"] == 3
+    assert main.vision_reading("V.1.07a", 2, 0)                  # the detector is back
+    assert detail() is False
+    main.vision_at.clear()
+    main.backup_at.clear()
