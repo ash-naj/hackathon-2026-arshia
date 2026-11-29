@@ -56,6 +56,10 @@
   .fontbtn { height: 46px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); background: var(--white); font-size: 14px; font-weight: bold; color: var(--aau); flex: none; white-space: nowrap; }
   .fontbtn .aa { font-family: "OpenDyslexic", Arial, sans-serif; font-size: 17px; font-size-adjust: none !important; }
   .fontbtn[aria-pressed="true"] { background: var(--aau); border-color: var(--aau); color: #fff; }
+  /* Gleb switch: on = the usual look, off = grey with a crossed-out microphone */
+  .gleb { height: 46px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); background: var(--white); font-size: 14px; font-weight: bold; color: var(--aau); flex: none; white-space: nowrap; }
+  .gleb .i { width: 20px; height: 20px; }
+  .gleb[aria-pressed="false"] { background: var(--line-soft); color: #6b6b6b; }
   /* dyslexia-friendly font (OpenDyslexic, fonts/, SIL Open Font License), the same switch as the website's "Aa";
      the font is very wide, so it is scaled down by its x-height to keep the 800x480 layout */
   @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 100 600; }
@@ -215,6 +219,7 @@
     <span class="roomid" id="label">Room</span>
     <span class="ear hidden" id="ear" role="img"></span>
     <button class="fontbtn" id="font" aria-pressed="false"><span class="aa" aria-hidden="true">Aa</span><span id="fontWord"></span></button>
+    <button class="gleb" id="gleb" aria-pressed="true"></button>
     <div class="when" aria-hidden="true"><b id="clock">--:--</b><span id="date"></span></div>
     <button class="langbtn" id="lang"></button>
     <button class="sos" id="sos"></button>
@@ -408,6 +413,8 @@
   const T = {
     en: {
       voice_kicker: "Gleb heard", listening: "Listening…",
+      gleb_on: "Gleb on", gleb_off: "Gleb off", gleb_aria_on: "Voice assistant Gleb is on: tap to switch it off",
+      gleb_aria_off: "Voice assistant Gleb is off and ignores \u201cOkay Gleb\u201d: tap to switch it on",
       lang_btn: "DE", lang_aria: "Deutsch", font_aria: "Dyslexia-friendly font", font_word: "Dyslexia", sos: "SOS", sos_aria: "Emergency", back: "Back", done: "Done", cancel: "Cancel",
       prev: "Previous", next: "Next", open: "Open",
       state_label: "This room now",
@@ -452,6 +459,8 @@
     },
     de: {
       voice_kicker: "Gleb hat gehört", listening: "Hört zu…",
+      gleb_on: "Gleb an", gleb_off: "Gleb aus", gleb_aria_on: "Sprachassistent Gleb ist an: tippen zum Ausschalten",
+      gleb_aria_off: "Sprachassistent Gleb ist aus und reagiert nicht auf \u201eOkay Gleb\u201c: tippen zum Einschalten",
       lang_btn: "EN", lang_aria: "English", font_aria: "Schrift für Legasthenie", font_word: "Legasthenie", sos: "SOS", sos_aria: "Notfall", back: "Zurück", done: "Fertig", cancel: "Abbrechen",
       prev: "Zurück", next: "Weiter", open: "Öffnen",
       state_label: "Dieser Raum jetzt",
@@ -524,6 +533,8 @@
     lock: '<rect x="4" y="11" width="16" height="10" rx="1"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6M12 2v3"/>'
   };
+  P.mic = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+  P.micoff = P.mic + '<path d="M4 4l16 16"/>';
   const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
   const $ = (id) => document.getElementById(id);
   const pad2 = (n) => String(n).padStart(2, "0");
@@ -584,7 +595,7 @@
       sound = { ...S.sound }; Synth.apply(sound);
     }
     studyTick();
-    renderRing(); renderBook(); renderSound(); renderBreak(); renderEmergency(); renderVoice();
+    renderRing(); renderBook(); renderSound(); renderBreak(); renderEmergency(); renderVoice(); renderGleb();
   }
 
   /* ---------- clock + date ---------- */
@@ -1089,6 +1100,33 @@
   }
   $("voiceOk").addEventListener("click", () => { clearTimeout(voiceT); $("voice").classList.add("hidden"); });
 
+  /* ---------- Gleb switch: off = the backend ignores "Okay Gleb" in this room ---------- */
+  // The backend keeps the switch in memory; this display remembers "off" too and sets it again after a backend restart.
+  const GLEB_KEY = `roomv-gleb-off-${ROOM}`;
+  let glebSynced = false;
+  function glebWantedOff() { try { return localStorage.getItem(GLEB_KEY) === "1"; } catch { return false; } }
+  function renderGleb() {
+    const on = S?.voice?.on !== false;
+    if (!glebSynced && S?.voice) {
+      glebSynced = true;
+      if (on && glebWantedOff()) { setGleb(false); return; }
+    }
+    $("gleb").setAttribute("aria-pressed", String(on));
+    $("gleb").innerHTML = ic(on ? "mic" : "micoff") + t(on ? "gleb_on" : "gleb_off");
+    $("gleb").setAttribute("aria-label", t(on ? "gleb_aria_on" : "gleb_aria_off"));
+    $("gleb").title = t(on ? "gleb_aria_on" : "gleb_aria_off");
+  }
+  async function setGleb(on) {
+    try { localStorage.setItem(GLEB_KEY, on ? "0" : "1"); } catch {}
+    try {
+      const state = await api("POST", "/voice", { on });
+      if (S) S.voice = state;
+      if (!on) $("voice").classList.add("hidden");
+      renderVoice(); renderGleb();
+    } catch (err) { toast(err.message); }
+  }
+  $("gleb").addEventListener("click", () => setGleb(S?.voice?.on === false));
+
   /* ---------- break reminder: every WATER_MIN minutes while people study here ---------- */
   let studySince = null, lastRemind = null, remindHideT = 0;
   function studyTick() {
@@ -1214,7 +1252,7 @@
     $("eStart").innerHTML = t("exam_start") + ic("arrow");
     $("eDown").setAttribute("aria-label", t("minus")); $("eUp").setAttribute("aria-label", t("plus"));
     $("examEndTxt").textContent = t("exam_hold"); $("examEnd").setAttribute("aria-label", t("exam_hold"));
-    $("voiceKicker").textContent = t("voice_kicker"); $("listen").textContent = t("listening");
+    $("voiceKicker").textContent = t("voice_kicker"); $("listen").textContent = t("listening"); renderGleb();
     renderExamSetup(); renderExam();
     $("bStart").innerHTML = t("start_break") + ic("arrow");
     $("bMore").textContent = t("more5"); $("bBack").innerHTML = ic("check") + t("im_back");

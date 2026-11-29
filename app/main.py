@@ -350,6 +350,18 @@ def display_state(room_id: str, request: Request, conn: Conn):
             "light": room_light.light(conn, room_id, now)}
 
 
+class VoiceSwitch(BaseModel):
+    on: bool
+
+
+@app.post("/api/display/{room_id}/voice")
+def display_voice(room_id: str, body: VoiceSwitch, conn: Conn, token: DisplayToken = None):
+    """The display's Gleb switch: off = "Okay Gleb" is ignored in this room until it is switched on again."""
+    display_room(conn, room_id, token)
+    voice.set_on(room_id, body.on)
+    return voice.state(room_id, clock.now())
+
+
 @app.get("/api/display/{room_id}/qr")
 def display_booking_qr(room_id: str, request: Request, conn: Conn):
     """QR code (SVG) that opens this room's booking page on a phone."""

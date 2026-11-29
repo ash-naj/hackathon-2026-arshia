@@ -109,6 +109,9 @@ favourites); run it again for fresh data, `--clear` removes it.
   **Two laptops running the backend** (same public broker): only the one started first opens the display window and
   sends the door light (`app/hosts.py`); the other one's website still works. Best: run one backend and open its
   public link everywhere else.
+- **Gleb switch on the room display:** the "Gleb on / Gleb off" button in the display's top bar (next to "Aa"). Off:
+  the backend ignores every "Okay Gleb" in that room (no answer, no "Listening…") until it is switched on again; the
+  display remembers "off" and sets it again after a backend restart (`POST /api/display/{room}/voice {"on": false}`).
 - **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
   selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
   the listening signal ("Listening…" on the display); the laptop's microphone records the sentence (Velxio's simulated one loses

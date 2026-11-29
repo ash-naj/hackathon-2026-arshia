@@ -99,7 +99,18 @@ last: dict[str, dict] = {}       # room -> the last command and what came of it
 waiting: dict[str, datetime] = {}   # room -> when a lone "Okay Gleb" was heard (the command comes next)
 board_speech_at: dict[str, float] = {}  # room -> time.monotonic() of the board's last "speech": true
 heard_at: dict[str, float] = {}  # room -> time.monotonic() of the last audio chunk or board "speech"
+off: set[str] = set()            # rooms whose display switched Gleb off: "Okay Gleb" is ignored there
 lock = threading.Lock()
+
+
+def set_on(room_id: str, on: bool) -> None:
+    """The display's Gleb switch. Off: every "Okay Gleb" in this room is ignored until it is switched on again."""
+    with lock:
+        if on:
+            off.discard(room_id)
+        else:
+            off.add(room_id)
+            waiting.pop(room_id, None)   # a lone "Okay Gleb" heard just before doesn't carry over
 
 
 def board_speech(room_id: str) -> None:
@@ -338,7 +349,12 @@ def run(conn, room_id: str, cmd: dict, now: datetime, base_url: str) -> tuple[bo
 
 def handle(conn, room_id: str, text: str, now: datetime, base_url: str) -> dict | None:
     """One transcribed sentence: runs each "Okay Gleb, ..." in it and remembers the outcome for the display. A lone
-    "Okay Gleb" (then a pause) makes the next sentence within WAIT_FOR_COMMAND the command."""
+    "Okay Gleb" (then a pause) makes the next sentence within WAIT_FOR_COMMAND the command. Nothing happens while the
+    display has Gleb switched off."""
+    with lock:
+        if room_id in off:
+            log.warning("VOICE %s: %r ignored (Gleb is switched off on the display)", room_id, text)
+            return None
     words = words_of(text)
     rests = wake_parts(words)
     if not rests and room_id in waiting and now - waiting[room_id] <= WAIT_FOR_COMMAND:
@@ -366,13 +382,15 @@ def handle(conn, room_id: str, text: str, now: datetime, base_url: str) -> dict 
 
 
 def state(room_id: str, now: datetime) -> dict:
-    """For the display: whether the board hears speech right now, and the last command (for 60 s)."""
+    """For the display: whether Gleb is on, whether the board hears speech right now (only while on), and the last
+    command (for 60 s)."""
     with lock:
+        on = room_id not in off
         cmd = last.get(room_id)
-        listening = time.monotonic() - heard_at.get(room_id, -1e9) < LISTENING_FOR
+        listening = on and time.monotonic() - heard_at.get(room_id, -1e9) < LISTENING_FOR
     if cmd and now - datetime.fromisoformat(cmd["at"]) > SHOW_FOR:
         cmd = None
-    return {"listening": listening, "last": cmd}
+    return {"on": on, "listening": listening, "last": cmd}
 
 
 # --- audio from the board ---
