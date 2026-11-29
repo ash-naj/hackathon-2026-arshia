@@ -3,7 +3,7 @@
 Smart campus room booking for AAU (Infineon challenge): a 3D campus map, live room status, booking with
 sharing rules, and one room (`Z.1.04`) wired to a XIAO ESP32S3 Sense board (camera + microphone, person
 model on the board), simulated in Velxio.
-Spec and API: `docs/PLAN.md`. Status per teammate: `docs/LOG.md`.
+Spec and API: `docs/PLAN.md`.
 
 ## Setup
 
@@ -288,16 +288,3 @@ Everything below was measured in Velxio on 28 Nov; any new model has to fit it.
 | Count + items | YOLO11m 640 on the laptop | 68 G FLOPs | ~400 ms; a few more items, no better count |
 | Items | EfficientDet-Lite0/2, SSD MobileNet | 400 M+ | too big; custom post-processing op |
 | Items | FOMO 96x96 (Edge Impulse) | ~5 M | fastest, but no pretrained one for these classes: needs training |
-
-## Graphify (code knowledge graph, saves AI tokens)
-
-Install once on your machine, then run the setup inside this repo:
-
-```bash
-pip install graphifyy          # or: uv tool install graphifyy
-graphify install --platform claude
-graphify claude install        # adds Claude hooks to your local .claude/settings.json
-graphify hook install          # keeps the graph updated after each commit
-```
-
-Restart Claude Code afterwards. The graph lives in `graphify-out/`.
