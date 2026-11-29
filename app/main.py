@@ -184,7 +184,7 @@ def room_detail(room_id: str, request: Request, conn: Conn):
             "my_rating": booking.my_rating(conn, user["id"], room_id) if user else None,
             "favorite": room_id in booking.favorite_ids(conn, user and user["id"]),
             "likes": booking.likes(conn, room_id),
-            "furniture": [kind for kind, rooms in assistant.FURNITURE.items() if room_id in rooms],
+            "furniture": assistant.furniture_list(room_id),
             "about": room_info.about(conn, room_id),
             "backup_count": backup_count(room_id),
             "can_rate": bool(user) and booking.can_rate(conn, user["id"], room_id, now),

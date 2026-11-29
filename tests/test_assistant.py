@@ -51,6 +51,10 @@ def test_assistant_api_suggests_bookable_rooms(app_env):
     ("Raum mit großem Tisch für 6 morgen", ["big_table"], False),
     ("something comfy for 2", [], True),
     ("Sitzsäcke und ein Sofa bitte", ["sofa", "cushions"], False),
+    ("a room with a whiteboard and a projector", ["whiteboard", "projector"], False),
+    ("Raum mit Beamer und Pflanzen", ["projector", "plants"], False),
+    ("standing desk please", ["standing_desk"], False),
+    ("board games tonight", [], False),
     ("quiet room for 3 tomorrow", [], False),
 ])
 def test_furniture_wishes_are_understood(text, furniture, comfy):

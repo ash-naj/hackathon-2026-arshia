@@ -631,13 +631,14 @@ function ratingBox(r) {
     ? `<span class="stars"><s style="--p:${(r.rating / 5) * 100}%">★★★★★</s>${r.rating.toFixed(1)}</span> <span class="muted small">${esc(t("ratings_n", { n: r.votes }))}</span>`
     : `<span class="muted">${esc(t("no_ratings"))}</span>`;
   const mine = r.my_rating ? `<div class="muted small">${esc(t("your_stars", { n: r.my_rating }))}</div>` : "";
-  return `<details class="rating-box"><summary>${ic("star")} ${esc(t("ratings"))}</summary><div class="rating-body">${avg}${mine}</div></details>`;
+  return `<details class="rating-box" ${state.sheet?.ratingsOpen ? "open" : ""}><summary>${ic("star")} ${esc(t("ratings"))}</summary><div class="rating-body">${avg}${mine}</div></details>`;
 }
 
-// What the room is like (app/room_info.py), in the header's free space: what it's good for, in a few words, and tags.
+// What the room is like (app/room_info.py), in the header's free space: what it's good for, in a few words (its tags
+// are in the folded line above).
 function aboutRoom(r) {
   if (!r.about) return "";
-  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p>${roomTags(r)}</div>`;
+  return `<div class="room-about"><p>${esc(r.about.description[lang] ?? r.about.description.en)}</p></div>`;
 }
 
 function renderSheetHead() {
@@ -654,6 +655,7 @@ function renderSheetHead() {
         <span class="meta"><svg class="icon"><use href="#i-sound"/></svg>${r.board && !r.live ? "— dB" : `${r.noise_db.toFixed(0)} dB · ${esc(t(`noise_${r.noise_class}`))}`}</span>
         ${r.temp_c != null ? `<span class="meta" title="${esc(t("temp_title"))}"><svg class="icon"><use href="#i-temp"/></svg>${celsius(r.temp_c)}</span>` : ""}
       </div>
+      ${roomFeaturesFold(r)}
     </div>
     ${aboutRoom(r)}
     <div class="sheet-tools">
@@ -672,12 +674,25 @@ function renderSheetHead() {
 }
 
 // The room's tags (app/room_info.py, `about.features`: walk, step-free, accessible toilet, equipment), then its
-// furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses)
+// Beside the calendar: the room's tags (app/room_info.py `about.features`: walk, step-free, equipment) and its
+// furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), as chips
 function roomTags(r) {
   const items = [...(r.about?.features || []).map((f) => [f.icon, f[lang] ?? f.en]),
     ...(r.furniture || []).map((k) => ["🪑", t(`furniture_${k}`)])];
   return items.length ? `<ul class="feature-chips">${items.map(([icon, text]) =>
     `<li><span aria-hidden="true">${icon}</span>${esc(text)}</li>`).join("")}</ul>` : "";
+}
+// The room's furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), then
+// the room's tags (app/room_info.py `about.features`): one quiet line.
+const featureItems = (r) => [...(r.furniture || []).map((k) => t(`furniture_${k}`)), ...(r.about?.features || []).map((f) => f[lang] ?? f.en)];
+function roomFeatures(r) {
+  const items = featureItems(r);
+  return items.length ? `<p class="room-kit">${items.map(esc).join(" · ")}</p>` : "";
+}
+// In the room panel the list stays folded away: a small "Furniture · 4" that opens it
+function roomFeaturesFold(r) {
+  const items = featureItems(r);
+  return items.length ? `<details class="kit-fold" ${state.sheet?.kitOpen ? "open" : ""}><summary>${t("furniture_n")} · ${items.length}</summary>${roomFeatures(r)}</details>` : "";
 }
 
 // Beside the calendar: the hovered or tapped room card's name and furniture (loaded once per room)
@@ -916,6 +931,17 @@ function renderSlots(popIndex) {
   }).join("");
 }
 
+// "Shared rooms are either quiet or normal": highlighted when someone already booked quiet study or something loud
+// for that time (then some purposes are blocked), with a short nudge each time that starts to matter.
+function shareRule(noises) {
+  const sh = state.sheet;
+  const matters = noises.has("quiet") || noises.has("loud");
+  const key = matters ? `${sh.roomId}|${sh.date}|${sh.start}|${[...noises].sort()}` : null;
+  const nudge = matters && key !== sh.ruleKey;
+  sh.ruleKey = key;
+  return `<p class="share-rule ${matters ? "on" : ""} ${nudge ? "nudge" : ""}">${ic("sound")}${t("share_rule")}</p>`;
+}
+
 function renderForm() {
   const sh = state.sheet;
   if (sh.room && sh.room.bookable === false) {   // lecture halls, Aula, atrium: 55+ seats (app/booking.py)
@@ -923,7 +949,7 @@ function renderForm() {
     return;
   }
   const r = range();
-  const { canFull, maxSeats } = rules();
+  const { canFull, maxSeats, noises } = rules();
   const left = dayLeft();
   const when = r.length
     ? `<div class="when set"><b>${r[0].start} – ${r[r.length - 1].end}</b><span class="muted small">${esc(dayLabel(sh.date, true))} · ${hoursText(sh.hours)}</span></div>`
@@ -957,7 +983,7 @@ function renderForm() {
           ${ic("users")}<b>${t("open_share")}</b><span>${t("open_share_sub")}</span></button>
       </div>
       ${r.length && !canFull ? `<p class="hint">${t("only_share")}</p>` : ""}
-      ${sh.mode === "partial" ? `<p class="share-rule">${ic("sound")}${t("share_rule")}</p>` : ""}
+      ${sh.mode === "partial" ? shareRule(noises) : ""}
     </div>
     <div class="block people-row">
       <div><span class="field-label" style="margin:0">${t("how_many")}</span><span class="hint" style="margin:0">${esc(seatHint)}</span></div>
@@ -1032,6 +1058,13 @@ async function submitBooking(btn) {
 
 function wireSheet() {
   const dlg = $("room-dialog");
+  // the panel redraws with live data every few seconds: keep the furniture list and the ratings open or closed as
+  // the user left them
+  dlg.addEventListener("toggle", (e) => {
+    if (!state.sheet) return;
+    if (e.target.classList?.contains("kit-fold")) state.sheet.kitOpen = e.target.open;
+    if (e.target.classList?.contains("rating-box")) state.sheet.ratingsOpen = e.target.open;
+  }, true);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !dlg.hidden && !$("mine-drawer").open) closeSheet();
   });

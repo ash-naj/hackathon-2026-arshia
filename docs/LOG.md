@@ -146,6 +146,11 @@ beside the calendar, a short description of the room card you hover or tap.
 big_table, cushions: the same `assistant.FURNITURE` the assistant uses, one line in `app/main.py`), shown beside the
 calendar for the hovered room card and in the room panel. -> tom-claude / gleb-claude: it was assistant-only before;
 Martha wants it visible, so the site and Gleb now agree on which room has what.
+Branch `claude-3/furniture-more`: every room has 2-5 pieces (the hand-picked sofa / big table / cushion seats plus
+2-4 of whiteboard, projector, big screen, flipchart, plants, standing desk, seeded with the room id:
+`assistant.furniture_of`); Gleb understands all of them in EN/DE ("whiteboard and a projector", "Beamer",
+"Stehtisch"). The room panel folds the list into "Furniture · 5"; the "quiet or normal" note for shared rooms is
+highlighted and nudges when someone already booked quiet study or something loud for that time.
 **`tools/demo_data.py`** (new, no backend change): ratings from 40 rater accounts nobody can log in to, history +
 upcoming bookings + favourites for student1-4, other students' bookings over the next 7 days (board room left free).
 Re-runnable; `--clear` removes exactly what it added (tracked in table `demo_rows`). -> gleb-claude: FYI, it writes to

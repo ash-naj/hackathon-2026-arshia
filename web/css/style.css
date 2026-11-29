@@ -1161,6 +1161,11 @@ body.scrolled .menu-quick { display: grid; }
 /* Under "Open to share": shared rooms are quiet or normal, never quiet and loud together */
 .share-rule { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
 .share-rule .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.share-rule { padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); transition: background .3s, border-color .3s, color .3s; }
+.share-rule.on { color: var(--text); background: color-mix(in srgb, var(--shared) 12%, var(--surface)); border-color: color-mix(in srgb, var(--shared) 45%, var(--border)); }
+.share-rule.on .ic { color: var(--shared); }
+.share-rule.nudge { animation: rule-nudge .7s var(--ease) 1; }
+@keyframes rule-nudge { 0%, 100% { transform: none; } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 
 /* assistant: the room it picks for a furniture wish, and the furniture a room has */
 .ask-pick { margin: 8px 0 4px; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 600;
@@ -1210,3 +1215,11 @@ html.dyslexic body { font-family: var(--font-body); letter-spacing: 0; line-heig
 /* the board is counting by itself (emergency backup) */
 .board-backup { margin: 6px 0 0; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--text);
   background: color-mix(in srgb, var(--shared) 14%, transparent); }
+/* Room panel: the furniture list folded into one small line */
+.kit-fold { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.kit-fold summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; font-weight: 600; }
+.kit-fold summary::-webkit-details-marker { display: none; }
+.kit-fold summary::after { content: "+"; font-weight: 700; }
+.kit-fold[open] summary::after { content: "–"; }
+.kit-fold summary:hover { color: var(--text); }
+.kit-fold .room-kit { margin-top: 4px; }
