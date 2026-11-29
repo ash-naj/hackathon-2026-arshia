@@ -45,10 +45,8 @@ Thumbs.db
 # Claude Code local files
 .claude/
 
-# graphify (AI tooling, see ai-only/): a local graph is rebuilt in graphify-out/, never committed
+# local code graph (graphify), never committed
 graphify-out/
-ai-only/graphify-out/cache/
-ai-only/graphify-out/.graphify_*
 
 # Local database
 *.db
