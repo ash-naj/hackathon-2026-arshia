@@ -14,7 +14,8 @@ ROOM = "V.1.03"
 
 @pytest.fixture(autouse=True)
 def clean():
-    for state in (voice.last, voice.heard_at, voice.waiting, display.sounds, display.selfies, display.frames):
+    for state in (voice.last, voice.heard_at, voice.waiting, voice.off, display.sounds, display.selfies,
+                  display.frames):
         state.clear()
 
 
@@ -100,7 +101,7 @@ def test_selfie_and_timer_by_voice(app_env):
 
 
 def test_display_shows_the_last_command(app_env, time_now):
-    assert shown() == {"listening": False, "last": None}
+    assert shown() == {"on": True, "listening": False, "last": None}
     say("Okay Gleb, play rain")
     assert shown()["last"]["text"] == "Okay Gleb, play rain" and shown()["last"]["ok"] is False
     time_now["t"] = NOW.replace(minute=7)
@@ -247,3 +248,18 @@ def test_constant_chatter_becomes_background():
 def test_whisper_hearing_booked_still_books():
     for text in ("booked the room at 4 pm", "reserved this room for 4 pm"):
         assert voice.command(voice.words_of(text), datetime(2026, 11, 27, 10, 0))["action"] == "book"
+
+
+def test_gleb_switched_off_on_the_display_ignores_okay_gleb(app_env):
+    c = TestClient(main.app)
+    url = f"/api/display/{ROOM}/voice"
+    assert c.post(url, json={"on": False}).status_code == 403                       # only the display may switch
+    r = c.post(url, json={"on": False}, headers={"X-Display-Token": display.TOKEN})
+    assert r.status_code == 200 and r.json()["on"] is False
+    assert say("Okay Gleb, play rain") is None and shown()["last"] is None           # ignored
+    voice.board_speech(ROOM)
+    assert shown()["listening"] is False                                             # no "Listening..." while off
+    say("Okay Gleb")                                                                 # a lone wake word: ignored too
+    c.post(url, json={"on": True}, headers={"X-Display-Token": display.TOKEN})
+    assert say("Okay Gleb, play rain")["text"] == "Okay Gleb, play rain"             # back on: answers again
+    assert shown()["on"] is True
