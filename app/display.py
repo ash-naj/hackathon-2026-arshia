@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 TUNNEL_FILE = ROOT / "tunnel_url.txt"   # written by tools/tunnel.py while the public tunnel runs
 TOKEN_FILE = ROOT / "display_token.txt"  # the display's token, kept so a copied display link survives restarts
+BOARD_ROOM = os.environ.get("BOARD_ROOM", "Z.1.04")   # the one room with the board (same as booking.BOARD_ROOM)
 LINK_FILE = ROOT / "display_url.txt"     # the display's link (public while the tunnel runs), for other devices
 
 SOUNDS = ("off", "rain", "ocean", "forest", "cafe", "white", "pink", "brown")
@@ -216,6 +217,8 @@ class Launcher:
     def wanted(self, room_id: str) -> bool:
         """The board runs and its window doesn't: open one, unless someone closed it since the board started (to use
         the display on another device); a board restart opens it again."""
+        if room_id != BOARD_ROOM:   # only the board's own room has a display (a stray reading can't open another)
+            return False
         if not online(room_id) or not self.browser or not hosts.leader():   # one laptop shows it (app/hosts.py)
             return False
         window = self.windows.get(room_id)
