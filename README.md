@@ -107,6 +107,6 @@ Come back in view and the count shows 1. Say "Okay Gleb, play rain" or "Okay Gle
 | `models/` | YOLO11s for the laptop, the board's models as `.tflite` |
 | `tools/` | demo data, public tunnel, 3D campus builder, model and key helpers |
 | `tests/` | 193 automated tests |
-| `docs/` | `DETAILS.md` (every feature, board, models, troubleshooting), `PLAN.md` (spec and API) |
+| `docs/` | `DETAILS.md` (every feature, board, models, troubleshooting), `PLAN.md` (spec and API), `Digital-Circus-slides.pdf` (our pitch slides) |
 
 Team: Gleb (backend, voice), Thomas (board, 3D map), Marta (website), Arshia (room display, models).
