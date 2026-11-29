@@ -208,3 +208,14 @@ def test_display_window_only_for_the_board_room(monkeypatch):
     assert launcher.wanted("Z.1.04")
     for state in (display.board_seen, display.board_started):
         state.clear()
+
+
+def test_demo_pauses_the_server_count(app_env):
+    from app import vision
+    c = TestClient(main.app)
+    url = f"/api/display/{ROOM}/server-count"
+    assert c.post(url, json={"on": False}).status_code == 403                    # only the display
+    assert c.post(url, json={"on": False}, headers=TOKEN).json() == {"on": False}
+    assert ROOM in vision.paused
+    assert c.post(url, json={"on": True}, headers=TOKEN).json() == {"on": True}
+    assert ROOM not in vision.paused

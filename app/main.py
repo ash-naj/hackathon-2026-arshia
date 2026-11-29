@@ -362,6 +362,22 @@ def display_voice(room_id: str, body: VoiceSwitch, conn: Conn, token: DisplayTok
     return voice.state(room_id, clock.now())
 
 
+class ServerCount(BaseModel):
+    on: bool
+
+
+@app.post("/api/display/{room_id}/server-count")
+def display_server_count(room_id: str, body: ServerCount, conn: Conn, token: DisplayToken = None):
+    """Demo: pause (on: false) or resume the server's camera count (YOLO) for this room. While it is paused the board
+    gets no count back and after ~8 s counts by itself with its own models; the website marks that count."""
+    display_room(conn, room_id, token)
+    if body.on:
+        vision.paused.discard(room_id)
+    else:
+        vision.paused.add(room_id)
+    return {"on": room_id not in vision.paused}
+
+
 @app.get("/api/display/{room_id}/qr")
 def display_booking_qr(room_id: str, request: Request, conn: Conn):
     """QR code (SVG) that opens this room's booking page on a phone."""

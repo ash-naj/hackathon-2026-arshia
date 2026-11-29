@@ -29,6 +29,9 @@ from app import db, display
 log = logging.getLogger(__name__)
 
 MODEL = db.ROOT / "models" / "yolo11s_640.onnx"
+# Demo: rooms whose server count is paused (room display, key B with ?demo=1). No count goes back to the board, so
+# after ~8 s it counts by itself with its own two small models; selfies still get the frames.
+paused: set[str] = set()
 KEY_HEADER = db.ROOT / "firmware" / "xiao_sense" / "frame_key.h"
 PERSON = 0
 # The only things that count as left behind: COCO class -> (name, typical size of its longest side in metres).
@@ -173,6 +176,10 @@ class Vision:
             for room_id, payload in frames.items():
                 try:
                     jpeg = decrypt(self.key, payload)
+                    if room_id in paused:
+                        if jpeg[:2] == b"\xff\xd8":   # a JPEG: the key fits
+                            display.camera_frame(room_id, jpeg)
+                        continue
                     people, items = self.detect(jpeg)
                 except Exception:   # wrong key, cut-off frame: skip it
                     log.warning("frame from %s could not be read (wrong key?)", room_id)
