@@ -527,9 +527,11 @@ def voice_command(room_id: str, text: str) -> None:
 
 
 def vision_reading(room_id: str, people: int, left_items: int) -> bool:
-    """A head count and left items from the camera detector (app/vision.py); it overrules the board's own presence."""
+    """A head count and left items from the camera detector (app/vision.py); it overrules the board's own count.
+    The board hears about every count; when they stop, it counts by itself (backup, see app/mqtt_feed.py)."""
     now = clock.now()
     vision_at[room_id] = now
+    mqtt_feed.publish_count(room_id, people)
     return in_transaction(lambda conn: booking.record_reading(conn, room_id, None, people, now, left_items))
 
 
