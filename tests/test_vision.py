@@ -98,3 +98,18 @@ def test_board_count_is_used_when_the_camera_detector_is_quiet(app_env, monkeypa
     state = room(c, "V.1.07a")
     assert state["people"] == 1 and state["counted"] is False   # presence only (no empty room yet): shown as 1+
     main.vision_at.clear()
+
+
+def test_backup_count_is_shown_only_while_it_is_used(app_env):
+    c = TestClient(main.app)
+    detail = lambda: c.get("/api/rooms/V.1.07a").json()["backup_count"]
+    assert main.vision_reading("V.1.07a", 2, 0)
+    c.post("/api/readings", json={"room_id": "V.1.07a", "backup": True, "presence": True, "people": 3})
+    assert detail() is False                                     # the detector counted just now: backup ignored
+    main.vision_at["V.1.07a"] = main.vision_at["V.1.07a"] - main.VISION_FRESH
+    c.post("/api/readings", json={"room_id": "V.1.07a", "backup": True, "presence": True, "people": 3})
+    assert detail() is True and room(c, "V.1.07a")["people"] == 3
+    assert main.vision_reading("V.1.07a", 2, 0)                  # the detector is back
+    assert detail() is False
+    main.vision_at.clear()
+    main.backup_at.clear()

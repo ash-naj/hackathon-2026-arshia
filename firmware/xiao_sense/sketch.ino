@@ -10,8 +10,8 @@
 // very simple count compares an 80x60 grey picture with the empty room and counts the big changed areas.
 // The noise level is always measured here on the board; the backend only stores it.
 // Noise: PDM microphone level (approximate: silence ~30 dB, full scale ~90 dB), every loop, as JSON on
-// aau-hack26/rooms/<room>/readings: {"room_id":"Z.1.04","noise_db":47.0} (+ "presence","person_score","people"
-// while the board counts by itself).
+// aau-hack26/rooms/<room>/readings: {"room_id":"Z.1.04","noise_db":47.0} (+ "backup":true, "presence",
+// "person_score","people" while the board counts by itself).
 // Voice commands ("Okay Gleb, play rain"): the microphone is read all the time in its own task; when it gets clearly
 // louder than the room's background, that speech (from 0.5 s before, until 0.8 s of quiet, at most 8 s) goes
 // encrypted like the frames to aau-hack26/rooms/<room>/audio, 16 kHz 16-bit, in 0.5 s pieces. The backend
@@ -219,15 +219,16 @@ int countAreas(const uint8_t* now, const uint8_t* empty, uint8_t* mark, uint16_t
 }
 // --- backup head count (end) ---
 
-// The board counts by itself: presence from the person model; while someone is there and the empty room is known,
-// a head count from the changed areas (at least 1). Adds presence/person_score/people to the reading.
+// The board counts by itself (emergency backup only: less accurate than the backend's YOLO): presence from the
+// person model; while someone is there and the empty room is known, a head count from the changed areas (at least 1).
+// Adds presence/person_score/people and "backup":true to the reading, so the website can say it is a backup count.
 void boardCount(camera_fb_t* fb, String& json) {
   const float score = personScore(fb);              // also leaves the frame in rgb
   if (score < 0) return;
   votes[voteIdx++ % 3] = score >= VOTE_SCORE;
   const int sure = votes[0] + votes[1] + votes[2];
   const bool present = score >= ARRIVAL_SCORE || sure >= 2;
-  json += ",\"person_score\":" + String(score, 2) + ",\"presence\":" + (present ? "true" : "false");
+  json += ",\"backup\":true,\"person_score\":" + String(score, 2) + ",\"presence\":" + (present ? "true" : "false");
   if (!grey || !emptyRoom || !changed || !todo) return;
   toGrey(rgb, FW, FH, grey);
   if (!present && sure == 0) {                       // empty in the last 3 frames: remember what empty looks like

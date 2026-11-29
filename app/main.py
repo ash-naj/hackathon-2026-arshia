@@ -184,6 +184,7 @@ def room_detail(room_id: str, request: Request, conn: Conn):
             "favorite": room_id in booking.favorite_ids(conn, user and user["id"]),
             "likes": booking.likes(conn, room_id),
             "furniture": [kind for kind, rooms in assistant.FURNITURE.items() if room_id in rooms],
+            "backup_count": backup_count(room_id),
             "can_rate": bool(user) and booking.can_rate(conn, user["id"], room_id, now)}
 
 
@@ -456,11 +457,20 @@ class Reading(BaseModel):
     presence: bool | None = None
     left_items: int | None = Field(None, ge=0, le=100)   # items left behind, counted on the board
     display: bool | None = None   # the board "has" the room display and speaker (app/display.py)
+    backup: bool | None = None    # the board counted by itself (emergency backup: the backend's camera count stopped)
     speech: bool | None = None    # the board's microphone hears someone talking (voice trigger, app/voice.py)
 
 
 VISION_FRESH = timedelta(seconds=5)
 vision_at: dict[str, datetime] = {}   # when the camera detector (app/vision.py) last counted each room
+BACKUP_FRESH = timedelta(seconds=10)
+backup_at: dict[str, datetime] = {}   # when the board's own backup count was last used for each room
+
+
+def backup_count(room_id: str) -> bool:
+    """The room's people count comes from the board's emergency backup right now (shown on the website)."""
+    seen = backup_at.get(room_id)
+    return seen is not None and clock.now() - seen < BACKUP_FRESH
 
 
 def save_reading(conn: sqlite3.Connection, body: Reading) -> None:
@@ -477,6 +487,8 @@ def save_reading(conn: sqlite3.Connection, body: Reading) -> None:
         people = left_items = None
         if body.noise_db is None:
             return
+    elif body.backup and people is not None:
+        backup_at[body.room_id] = clock.now()
     booking.record_reading(conn, body.room_id, body.noise_db, people, clock.now(), left_items,
                            counted=body.people is not None)
 
@@ -531,6 +543,7 @@ def vision_reading(room_id: str, people: int, left_items: int) -> bool:
     The board hears about every count; when they stop, it counts by itself (backup, see app/mqtt_feed.py)."""
     now = clock.now()
     vision_at[room_id] = now
+    backup_at.pop(room_id, None)
     mqtt_feed.publish_count(room_id, people)
     return in_transaction(lambda conn: booking.record_reading(conn, room_id, None, people, now, left_items))
 
