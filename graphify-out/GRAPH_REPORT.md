@@ -1,17 +1,17 @@
-# Graph Report - hackathon-2026  (2026-11-28)
+# Graph Report - hackathon-2026  (2026-11-29)
 
 ## Corpus Check
-- 45 files · ~122,403 words
+- 45 files · ~122,850 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 10 file(s) not represented in the graph (top: .tflite 4, (none) 2, .example 1)
 
 ## Summary
-- 857 nodes · 2273 edges · 41 communities (30 shown, 11 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 41 edges (avg confidence: 0.88)
+- 862 nodes · 2292 edges · 43 communities (32 shown, 11 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 42 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `457e8a42`
+- Built from commit: `5d63ca4c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -22,10 +22,10 @@
 - json
 - gen_campus.py
 - display_room
-- assistant.py
+- Launcher
 - re
 - test_api.py
-- now
+- Conn
 - main.py
 - api.js
 - createView
@@ -38,27 +38,29 @@
 - Request
 - display.py
 - gen_routes.py
-- parse
+- test_voice.py
 - display.py
-- lifespan
+- voice_command
 - count
 - vision.py
-- Conn
+- display_room
 - building3d.js
 - Conn
-- os
+- post
 - NoCacheStatic
-- Vision
+- heard
+- test_vision.py
+- test_display.py
 - LOG: one section per agent
-- vosk_model
+- now
 
 ## God Nodes (most connected - your core abstractions)
-1. `t()` - 56 edges
+1. `t()` - 58 edges
 2. `user()` - 51 edges
 3. `book()` - 44 edges
 4. `room()` - 34 edges
-5. `main()` - 30 edges
-6. `now()` - 30 edges
+5. `now()` - 30 edges
+6. `main()` - 30 edges
 7. `esc()` - 25 edges
 8. `ApiError` - 24 edges
 9. `openRoom()` - 21 edges
@@ -71,15 +73,15 @@
   docs/PLAN.md → tools/campus3d/fetch_plan.py
 - `3D campus map (tom-claude; built and working, standalone for now)` --references--> `pillars()`  [INFERRED]
   docs/PLAN.md → tools/campus3d/gen_campus.py
-- `Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)` --references--> `qr_svg()`  [INFERRED]
-  docs/PLAN.md → app/display.py
-- `Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)` --references--> `selfie()`  [INFERRED]
-  docs/PLAN.md → app/display.py
+- `claude-3 (Website UI)` --references--> `furniture_of()`  [INFERRED]
+  docs/LOG.md → app/assistant.py
+- `API (gleb-claude; implemented in `app/`, tested in `tests/test_api.py`)` --references--> `can_rate()`  [INFERRED]
+  docs/PLAN.md → app/booking.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (41 total, 11 thin omitted)
+## Communities (43 total, 11 thin omitted)
 
 ### Community 1 - "hackathon-2026"
 Cohesion: 0.29
@@ -91,31 +93,31 @@ Nodes (8): Code, Docs, Git workflow (several people push to this repo at once), 
 
 ### Community 3 - "app.js"
 Cohesion: 0.05
-Nodes (129): agoText(), applyMapRoute(), applyRoute(), ask(), boardCard(), bookingCard(), buildView(), busySlot() (+121 more)
+Nodes (132): agoText(), applyMapRoute(), applyRoute(), ask(), boardCard(), bookingCard(), buildView(), busySlot() (+124 more)
 
 ### Community 5 - "json"
-Cohesion: 0.14
-Nodes (9): on_message(), fetch(), main(), frame(), outside_doors(), room_doors(), stair_flights(), outside_doors() (+1 more)
+Cohesion: 0.26
+Nodes (6): fetch(), main(), frame(), outside_doors(), room_doors(), stair_flights()
 
 ### Community 6 - "gen_campus.py"
-Cohesion: 0.17
-Nodes (16): block_union(), coords(), final_clip(), floor_outlines(), is_box(), is_courtyard(), main(), pillars() (+8 more)
+Cohesion: 0.14
+Nodes (18): block_union(), coords(), final_clip(), floor_outlines(), is_box(), is_courtyard(), main(), outside_doors() (+10 more)
 
-### Community 8 - "assistant.py"
-Cohesion: 0.20
-Nodes (8): answer(), furnished(), furniture_of(), number(), parse(), test_building_filter_and_nonsense(), test_furniture_wishes_are_understood(), test_requests_are_understood()
+### Community 8 - "Launcher"
+Cohesion: 0.17
+Nodes (5): find_browser(), Launcher, online(), quiet_for(), start()
 
 ### Community 11 - "test_api.py"
-Cohesion: 0.05
-Nodes (84): camera_frame(), sound(), app_env(), book(), reading(), room(), sensor_until(), test_availability_slots() (+76 more)
+Cohesion: 0.09
+Nodes (47): book(), reading(), room(), test_availability_slots(), test_bad_input_gives_400_with_error(), test_board_disconnect_and_recovery_during_demo(), test_board_left_items(), test_board_room_presence_and_live() (+39 more)
 
-### Community 12 - "now"
+### Community 12 - "Conn"
 Cohesion: 0.18
-Nodes (11): now(), add_favorite(), ask_assistant(), calendar(), get_conn(), get_selfie(), me(), my_bookings() (+3 more)
+Nodes (10): add_favorite(), BreakRequest, cancel_booking(), display_break(), display_break_end(), display_camera(), display_emergency_end(), display_room() (+2 more)
 
 ### Community 13 - "main.py"
 Cohesion: 0.13
-Nodes (14): new_token(), BookingRequest, create_booking(), Credentials, EmergencyRequest, login(), logout(), rate_room() (+6 more)
+Nodes (11): BookingRequest, create_booking(), me(), mqtt_reading(), post_reading(), rate_room(), RatingRequest, Reading (+3 more)
 
 ### Community 14 - "api.js"
 Cohesion: 0.17
@@ -134,52 +136,52 @@ Cohesion: 0.19
 Nodes (24): createPicker(), cardHtml(), cardState(), choose(), defaultStart(), drawCalendar(), drawKinds(), expected() (+16 more)
 
 ### Community 19 - "booking.py"
-Cohesion: 0.07
-Nodes (50): ApiError, availability(), booking_out(), calendar(), can_rate(), create_booking(), current_bookings(), end_break() (+42 more)
+Cohesion: 0.06
+Nodes (60): answer(), furnished(), furniture_list(), furniture_of(), number(), parse(), ApiError, availability() (+52 more)
 
 ### Community 20 - "building3d.js"
-Cohesion: 0.17
-Nodes (12): board_speech(), check_left_item(), main(), prep_96(), run_person_detect(), detect_left_items(), is_valid_new_object(), load_labels() (+4 more)
+Cohesion: 0.15
+Nodes (13): live_frame(), board_speech(), check_left_item(), main(), prep_96(), run_person_detect(), detect_left_items(), is_valid_new_object() (+5 more)
 
 ### Community 23 - "LOG: one section per agent"
-Cohesion: 0.17
-Nodes (6): command(), minutes_in(), next_slot(), parse_time(), state(), voice_user()
+Cohesion: 0.09
+Nodes (12): on_message(), command(), handle(), merge_numbers(), minutes_in(), next_slot(), parse_time(), state() (+4 more)
 
 ### Community 24 - "Request"
-Cohesion: 0.14
-Nodes (10): public_url(), api_error(), booking_link(), current_user(), display_booking_qr(), display_selfie(), display_state(), rooms() (+2 more)
+Cohesion: 0.15
+Nodes (9): public_url(), api_error(), booking_link(), current_user(), display_booking_qr(), display_selfie(), rooms(), session_user() (+1 more)
 
 ### Community 25 - "display.py"
-Cohesion: 0.18
-Nodes (7): columns(), connect(), db_path(), init(), load_rooms(), upgrade(), test_search_finds_map_labels()
+Cohesion: 0.13
+Nodes (10): check_password(), hash_password(), valid_email(), columns(), connect(), db_path(), init(), load_rooms() (+2 more)
 
 ### Community 26 - "gen_routes.py"
-Cohesion: 0.19
+Cohesion: 0.16
 Nodes (4): main(), poly(), simplify(), walkable_space()
 
-### Community 27 - "parse"
+### Community 27 - "test_voice.py"
 Cohesion: 0.14
-Nodes (10): handle(), merge_numbers(), parse(), wake_parts(), words_of(), test_many_ways_to_say_it(), test_parse(), test_second_wake_word_misheard_in_one_breath() (+2 more)
+Nodes (20): sound(), parse(), clean(), say(), shown(), test_board_reading_is_the_trigger(), test_book_by_voice(), test_clear_answers_for_the_shared_voice_account() (+12 more)
 
 ### Community 28 - "display.py"
-Cohesion: 0.07
-Nodes (17): find_browser(), heard(), Launcher, live_frame(), load_token(), online(), qr_svg(), quiet_for() (+9 more)
-
-### Community 29 - "lifespan"
 Cohesion: 0.15
-Nodes (11): in_transaction(), lifespan(), mqtt_reading(), post_reading(), Reading, save_reading(), vision_reading(), voice_command() (+3 more)
+Nodes (8): load_token(), qr_svg(), room_noise(), selfie(), set_sound(), Room display + speaker (gleb-claude backend `app/display.py`, page `web/display.html` by Arshia), Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia), test_display_link_for_other_devices()
+
+### Community 29 - "voice_command"
+Cohesion: 0.33
+Nodes (3): in_transaction(), vision_reading(), voice_command()
 
 ### Community 30 - "count"
-Cohesion: 0.16
-Nodes (4): count(), letterbox(), nms(), test_count_keeps_one_box_per_object_and_only_near_items()
+Cohesion: 0.10
+Nodes (11): lifespan(), count(), decrypt(), frame_key(), letterbox(), nms(), start(), Vision (+3 more)
 
 ### Community 31 - "vision.py"
 Cohesion: 0.16
 Nodes (4): LaptopMic, start(), Voice, test_audio_chunks_become_one_utterance()
 
-### Community 32 - "Conn"
-Cohesion: 0.16
-Nodes (12): BreakRequest, cancel_booking(), display_break(), display_break_end(), display_camera(), display_emergency(), display_emergency_end(), display_room() (+4 more)
+### Community 32 - "display_room"
+Cohesion: 0.28
+Nodes (5): display_emergency(), display_state(), emergency_out(), EmergencyRequest, open_emergency()
 
 ### Community 33 - "building3d.js"
 Cohesion: 0.09
@@ -189,17 +191,25 @@ Nodes (21): 3D campus map (tom-claude; built and working, standalone for now), A
 Cohesion: 0.47
 Nodes (3): Room, test_flickering_item_still_counts(), test_smoothing_does_not_flicker()
 
-### Community 35 - "os"
-Cohesion: 0.39
-Nodes (3): check_password(), hash_password(), valid_email()
+### Community 35 - "post"
+Cohesion: 0.24
+Nodes (8): new_token(), take_selfie(), Credentials, login(), logout(), register(), Registration, start_session()
 
-### Community 40 - "Vision"
-Cohesion: 0.29
-Nodes (3): decrypt(), Vision, test_frame_decrypts_like_the_board_encrypts()
+### Community 39 - "test_vision.py"
+Cohesion: 0.16
+Nodes (11): app_env(), time_now(), test_assistant_api_suggests_bookable_rooms(), test_assistant_picks_a_free_room_with_the_furniture(), favorites(), test_favorite_flags_on_room_endpoints(), test_favorites_are_per_account_and_kept_after_logout(), test_favorites_dont_change_booking() (+3 more)
+
+### Community 40 - "test_display.py"
+Cohesion: 0.19
+Nodes (12): camera_frame(), sensor_until(), act(), clean_display(), test_actions_need_the_display_token(), test_break_can_end_early(), test_break_keeps_the_booking_while_the_room_is_empty(), test_emergency_calls_police() (+4 more)
 
 ### Community 41 - "LOG: one section per agent"
 Cohesion: 0.29
 Nodes (6): arshia (Room display page), claude-2 (3D model), gemini (Data, simulation, demo), gleb-claude (Backend + integration), LOG: one section per agent, tom-claude (Board + 3D map)
+
+### Community 42 - "now"
+Cohesion: 0.27
+Nodes (8): now(), ask_assistant(), calendar(), get_selfie(), my_bookings(), my_favorites(), room_availability(), search()
 
 ## Knowledge Gaps
 - **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
@@ -208,16 +218,16 @@ Nodes (6): arshia (Room display page), claude-2 (3D model), gemini (Data, simula
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `3D campus map (tom-claude; built and working, standalone for now)` connect `building3d.js` to `json`, `gen_campus.py`?**
-  _High betweenness centrality (0.359) - this node is a cross-community bridge._
+  _High betweenness centrality (0.361) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.05373134328358209 - nodes in this community are weakly interconnected._
-- **Should `json` be split into smaller, more focused modules?**
-  _Cohesion score 0.1422924901185771 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05247011530730985 - nodes in this community are weakly interconnected._
+- **Should `gen_campus.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.14022988505747128 - nodes in this community are weakly interconnected._
 - **Should `test_api.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.05094185094185094 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09461152882205513 - nodes in this community are weakly interconnected._
 - **Should `main.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.13105413105413105 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.13043478260869565 - nodes in this community are weakly interconnected._
 - **Should `booking.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.07464002350866882 - nodes in this community are weakly interconnected._
-- **Should `Request` be split into smaller, more focused modules?**
-  _Cohesion score 0.1368421052631579 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0566880217433508 - nodes in this community are weakly interconnected._
+- **Should `building3d.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.1477832512315271 - nodes in this community are weakly interconnected._

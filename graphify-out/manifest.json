@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "docs/LOG.md": {
-    "mtime": 1795904556.8975973,
-    "seen": 1795904591.7623186,
-    "ast_hash": "f2c665aaea77c4b76c08af19666f2b2d",
+    "mtime": 1795910393.817545,
+    "seen": 1795910707.6437569,
+    "ast_hash": "146ee0358ffe5183f33661ad6cc3e6fd",
     "semantic_hash": ""
   },
   "docs/PLAN.md": {
@@ -66,15 +66,15 @@
     "semantic_hash": ""
   },
   "app/main.py": {
-    "mtime": 1795904416.793068,
-    "seen": 1795904591.7621942,
-    "ast_hash": "000cbedd41c2679c733ef083d5cfa5eb",
+    "mtime": 1795910393.817545,
+    "seen": 1795910707.643622,
+    "ast_hash": "8fb7a98a2ca60f7d35df182e346c2bcb",
     "semantic_hash": ""
   },
   "tests/test_api.py": {
-    "mtime": 1795904428.5374944,
-    "seen": 1795904591.7622259,
-    "ast_hash": "40715dbdc5dbda03bd4f1a0711cc9e7b",
+    "mtime": 1795910393.831176,
+    "seen": 1795910707.6436532,
+    "ast_hash": "ebdb710f247bdfc7889ac148feb74452",
     "semantic_hash": ""
   },
   "requirements.txt": {
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "web/js/app.js": {
-    "mtime": 1795904416.7934396,
-    "seen": 1795904591.7622948,
-    "ast_hash": "eca253fd50804fa4aa16d12e46cf8257",
+    "mtime": 1795910393.831176,
+    "seen": 1795910707.6437151,
+    "ast_hash": "aae1d3ecfdb4d31b2baf8cfd4f32f82f",
     "semantic_hash": ""
   },
   "web/js/plan2d.js": {
@@ -192,9 +192,9 @@
     "semantic_hash": ""
   },
   "web/js/i18n.js": {
-    "mtime": 1795904416.7944567,
-    "seen": 1795904591.7622986,
-    "ast_hash": "0a6676a4a54d578901be264732311000",
+    "mtime": 1795910393.831176,
+    "seen": 1795910707.643722,
+    "ast_hash": "23439affd23bf921a66046017997017f",
     "semantic_hash": ""
   },
   "web/img/login.jpg": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "app/assistant.py": {
-    "mtime": 1795903621.1124983,
-    "seen": 1795904591.7621508,
-    "ast_hash": "75b2a914de7d4fc481a8a81a38ed5ba3",
+    "mtime": 1795910393.817545,
+    "seen": 1795910707.643588,
+    "ast_hash": "d2a0d5ec6153d05ad0b035e57fa3644f",
     "semantic_hash": ""
   },
   "app/campus_sim.py": {
@@ -228,9 +228,9 @@
     "semantic_hash": ""
   },
   "tests/test_assistant.py": {
-    "mtime": 1795903621.1285408,
-    "seen": 1795904591.76223,
-    "ast_hash": "3d72b62607ef72045e0c559aef7baf79",
+    "mtime": 1795910393.831176,
+    "seen": 1795910707.6436567,
+    "ast_hash": "546088351e6179e049efe822d190fae1",
     "semantic_hash": ""
   },
   "tests/test_vision.py": {
