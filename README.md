@@ -112,6 +112,10 @@ favourites); run it again for fresh data, `--clear` removes it.
 - **Gleb switch on the room display:** the "Gleb on / Gleb off" button in the display's top bar (next to "Aa"). Off:
   the backend ignores every "Okay Gleb" in that room (no answer, no "Listening…") until it is switched on again; the
   display remembers "off" and sets it again after a backend restart (`POST /api/display/{room}/voice {"on": false}`).
+- **Voice bookings go to the person in the room:** "Okay Gleb, book the room at 3 pm" books on the account of whoever
+  has a booking of that room running right now (they are in the room), so it shows in their My bookings and they can
+  cancel it there; Gleb says "Booked Z.1.04, 15:00-16:00, for Student 1". If nobody's booking is running, it goes on
+  the shared "Voice booking" account as before.
 - **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
   selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
   the listening signal ("Listening…" on the display); the laptop's microphone records the sentence (Velxio's simulated one loses

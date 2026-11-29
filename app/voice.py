@@ -284,6 +284,15 @@ def voice_user(conn) -> int:
                         (VOICE_EMAIL,)).lastrowid
 
 
+def room_booker(conn, room_id: str, now: datetime):
+    """Whoever has a booking of this room running right now (they are in the room): voice bookings go on their
+    account, so they see them in My bookings and can cancel them there. None: nobody's booking is running."""
+    return conn.execute("SELECT u.id, u.name, u.email FROM bookings b JOIN users u ON u.id = b.user_id "
+                        "WHERE b.room_id = ? AND b.status = 'active' AND b.start <= ? AND b.end > ? AND u.email != ? "
+                        "ORDER BY b.start, b.id LIMIT 1",
+                        (room_id, booking.fmt(now), booking.fmt(now), VOICE_EMAIL)).fetchone()
+
+
 def run(conn, room_id: str, cmd: dict, now: datetime, base_url: str) -> tuple[bool, str, dict]:
     """Does the command; returns (ok, message for the display, extra fields)."""
     action = cmd["action"]
@@ -291,19 +300,21 @@ def run(conn, room_id: str, cmd: dict, now: datetime, base_url: str) -> tuple[bo
         if cmd["start"] is None:
             return False, "At what time? Say for example: book the room at 3 pm, or now", {}
         start = cmd["start"]
-        # everyone books through the one "Voice booking" account: an overlapping voice booking of this room is
-        # simply "already booked" (not the account's own "you already have a booking")
         end = start + timedelta(hours=BOOK_HOURS)
-        same = conn.execute("SELECT start, end FROM bookings WHERE user_id = ? AND room_id = ? AND status = 'active' "
-                            "AND start < ? AND end > ?", (voice_user(conn), room_id, booking.fmt(end),
-                                                          booking.fmt(start))).fetchone()
-        if same:
-            return False, f"{room_id} is already booked from {same['start'][11:16]} to {same['end'][11:16]}", {}
+        booker = room_booker(conn, room_id, now)
+        if booker is None:
+            # nobody's booking runs here: the shared "Voice booking" account; an overlapping voice booking of this
+            # room is simply "already booked" (not the account's own "you already have a booking")
+            same = conn.execute("SELECT start, end FROM bookings WHERE user_id = ? AND room_id = ? "
+                                "AND status = 'active' AND start < ? AND end > ?",
+                                (voice_user(conn), room_id, booking.fmt(end), booking.fmt(start))).fetchone()
+            if same:
+                return False, f"{room_id} is already booked from {same['start'][11:16]} to {same['end'][11:16]}", {}
         req = {"room_id": room_id, "start": start, "hours": BOOK_HOURS, "mode": "partial",
                "seats": BOOK_SEATS, "purpose": "custom", "custom_purpose": "Booked by voice"}
-        b = booking.create_booking(conn, voice_user(conn), req, now)
-        return True, f"Booked {room_id}, {start:%H:%M}-{start + timedelta(hours=BOOK_HOURS):%H:%M}, 1 person", \
-            {"booking_id": b["id"]}
+        b = booking.create_booking(conn, booker["id"] if booker else voice_user(conn), req, now)
+        who = f"for {booker['name'] or booker['email']}" if booker else "1 person"
+        return True, f"Booked {room_id}, {start:%H:%M}-{end:%H:%M}, {who}", {"booking_id": b["id"]}
     if action == "sound":
         if cmd["kind"] is None:
             return False, "Which sound? Rain, ocean, forest, cafe, white, pink or brown noise", {}
