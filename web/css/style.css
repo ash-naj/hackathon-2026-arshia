@@ -737,7 +737,7 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .shortcuts dd { margin: 0; }
 
 @media (max-width: 900px) {
-  .top-lang, .top-font { display: none; }
+  .top-lang { display: none; }
   .foot-grid { padding: 24px 16px 14px; }
   .foot-bottom { padding: 12px 16px 18px; }
 }
@@ -1195,8 +1195,15 @@ html.dyslexic body { font-family: var(--font-body); letter-spacing: 0; line-heig
 /* the "Aa" is drawn in the dyslexia font itself, so the button shows what it does */
 .font-aa { font-family: "OpenDyslexic", var(--font-body); font-weight: 700; font-size: 14px; font-size-adjust: none !important; }
 @media (max-width: 1200px) { .font-btn [data-i18n="font_btn"] { display: none; } }   /* only "Aa": keeps the search wide */
+@media (max-width: 900px) { .top-actions > .top-font { display: none; } }   /* phones: in the profile menu, like EN | DE */
+@media (max-width: 430px) {   /* the room panel's buttons fit in one row: "Copy link" is just its icon */
+  .sheet-tools .share-btn { padding-inline: 8px; }
+  .sheet-tools .share-btn .ic { display: inline-block; width: 17px; height: 17px; }
+  .sheet-tools .share-btn span { display: none; }
+}
 .font-btn:hover { color: var(--text); }
 .font-btn[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.share-btn .ic { display: none; }   /* shown instead of the words on small phones (below) */
 .step-btn { padding-inline: 8px; }
 .step-btn .ic { width: 17px; height: 17px; }
 .step-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }

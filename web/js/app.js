@@ -659,7 +659,7 @@ function renderSheetHead() {
     <div class="sheet-tools">
       ${favButton(r)}
       ${wayButton(r.id)}
-      <button class="btn btn-sm" type="button" data-action="share">${t("copy_link")}</button>
+      <button class="btn btn-sm share-btn" type="button" data-action="share" aria-label="${esc(t("copy_link"))}">${ic("link")}<span>${t("copy_link")}</span></button>
       <button class="icon-btn" type="button" data-action="close" aria-label="${t("close")}"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>`;
   const now = r.bookings_now.length
