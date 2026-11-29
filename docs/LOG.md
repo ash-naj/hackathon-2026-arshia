@@ -122,7 +122,10 @@ and left items (yes/no) reach the website. 50 tests pass. Runbook: `README.md`.
   warmed up at start (first command 0.9 s instead of ~9 s) and greedy (0.43 s, same accuracy). Second full test with
   the board: all 25 checks passed.
 - Gleb (29 Nov): one main: merged Arshia's door light, room info, accessibility (dyslexia font, step-free routes) and
-  the display's exam mode (selfie stays on the board camera). RANKING.md folded into PLAN.md ("Jury rubric").
+  the display's exam mode (selfie stays on the board camera), Tom's board backup count (firmware: door light and
+  count topics side by side) and Martha's furniture for every room (room panel: one folded "Features" line with
+  furniture and Arshia's tags). RANKING.md folded into PLAN.md ("Jury rubric"). #33 and tom/map3d-tunnels-compass
+  were already in main through later PRs.
 
 ---
 

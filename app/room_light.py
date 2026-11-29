@@ -55,15 +55,18 @@ def light(conn: sqlite3.Connection, room_id: str, now: datetime) -> str:
     return "soon" if soon else "free"
 
 
-def start(publish: Callable[[str, str], object], room_id: str = booking.BOARD_ROOM) -> threading.Thread | None:
-    """Publishes the room's light whenever it changes (and every HEARTBEAT s) with publish(topic, word)."""
+def start(publish: Callable[[str, str], object], room_id: str = booking.BOARD_ROOM,
+          stop: threading.Event | None = None) -> threading.Thread | None:
+    """Publishes the room's light whenever it changes (and every HEARTBEAT s) with publish(topic, word), until stop
+    is set (never by default)."""
     if os.environ.get("ROOM_LIGHT", "1") == "0":
         return None
     topic = TOPIC.format(room=room_id)
+    stop = stop or threading.Event()
 
     def run():
         last, sent_at = None, 0.0
-        while True:
+        while not stop.is_set():
             try:
                 conn = db.connect()
                 try:
@@ -77,7 +80,7 @@ def start(publish: Callable[[str, str], object], room_id: str = booking.BOARD_RO
                     last, sent_at = word, time.monotonic()
             except Exception:  # a hiccup (e.g. the room is missing) must never stop the light
                 log.exception("room light for %s failed", room_id)
-            time.sleep(TICK)
+            stop.wait(TICK)
 
     if not log.handlers:   # uvicorn doesn't show app loggers
         handler = logging.StreamHandler()

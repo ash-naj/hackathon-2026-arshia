@@ -63,6 +63,8 @@ def test_publisher_sends_changes_and_heartbeats(app_env, monkeypatch):
         if len(got) >= 3:
             done.set()
 
-    room_light.start(publish, BOARD)
+    stop = threading.Event()
+    room_light.start(publish, BOARD, stop)
     assert done.wait(2)
+    stop.set()
     assert got[0] == (f"aau-hack26/rooms/{BOARD}/light", "free") and all(w == "free" for _, w in got)
