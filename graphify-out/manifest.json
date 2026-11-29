@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795910237.7707222,
-    "seen": 1795910261.7329483,
-    "ast_hash": "cef08095069ddeeea7171b7b44b85022",
+    "mtime": 1795913436.7139862,
+    "seen": 1795913443.5791771,
+    "ast_hash": "4be4c4f30e251a6f611ca5f23db1a609",
     "semantic_hash": ""
   },
   "GEMINI.md": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "docs/LOG.md": {
-    "mtime": 1795913036.8652124,
-    "seen": 1795913079.7244806,
-    "ast_hash": "b710a310b25965f7e5c0b31843fcdb6e",
+    "mtime": 1795913436.7129886,
+    "seen": 1795913443.5791771,
+    "ast_hash": "3bfe4f3bfe8339e1af07edcd75e5b2ba",
     "semantic_hash": ""
   },
   "docs/PLAN.md": {
@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "web/js/app.js": {
-    "mtime": 1795913065.5523844,
-    "seen": 1795913079.7244806,
-    "ast_hash": "95f83c355cecedd35d9f0ca7f57b7a2e",
+    "mtime": 1795913588.7036195,
+    "seen": 1795913644.5422287,
+    "ast_hash": "7fb36af53a3e059f9d55fbf9bbc19e96",
     "semantic_hash": ""
   },
   "web/js/plan2d.js": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "app/room_light.py": {
-    "mtime": 1795910088.8747141,
-    "seen": 1795910100.4980621,
-    "ast_hash": "1496d22a44bd7b4be70245cd8f8e87bb",
+    "mtime": 1795913315.7203884,
+    "seen": 1795913443.5791771,
+    "ast_hash": "6ea4295827147a26576c2241408a9d31",
     "semantic_hash": ""
   },
   "tests/test_accessibility.py": {
@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "tests/test_room_light.py": {
-    "mtime": 1795910088.886798,
-    "seen": 1795910100.4980621,
-    "ast_hash": "8bd1054026cd3e6f6a7e8422a16f9f67",
+    "mtime": 1795913315.7203884,
+    "seen": 1795913443.5791771,
+    "ast_hash": "ff6d52704847541e8d21aa6063f6e39f",
     "semantic_hash": ""
   },
   "web/js/a11y.js": {
