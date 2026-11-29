@@ -583,7 +583,8 @@ def vision_reading(room_id: str, people: int, left_items: int) -> bool:
     now = clock.now()
     vision_at[room_id] = now
     backup_at.pop(room_id, None)
-    mqtt_feed.publish_count(room_id, people)
+    if hosts.leader():   # only the backend that serves the board answers it (app/hosts.py)
+        mqtt_feed.publish_count(room_id, people)
     return in_transaction(lambda conn: booking.record_reading(conn, room_id, None, people, now, left_items))
 
 

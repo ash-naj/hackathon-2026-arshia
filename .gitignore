@@ -28,6 +28,8 @@ models/vosk-*/
 # Room display token and link (app/display.py), tunnel address (tools/tunnel.py)
 display_token.txt
 display_url.txt
+# this laptop serves the board (app/hosts.py)
+board_host
 
 # Logs and temp files
 *.log

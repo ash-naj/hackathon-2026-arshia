@@ -57,3 +57,15 @@ def test_no_display_window_on_the_second_laptop(running, monkeypatch):
     assert launcher.wanted("Z.1.04")
     announce("aaaa", 900.0)
     assert not launcher.wanted("Z.1.04")
+
+
+def test_the_boards_host_takes_the_board_from_an_earlier_backend(running, monkeypatch):
+    announce("aaaa", 900.0)
+    assert not hosts.leader()
+    monkeypatch.setattr(hosts, "SINCE", 0.0)   # BOARD_HOST: announced as started at time 0
+    assert hosts.leader()
+
+
+def test_another_backend_leaves_the_board_to_the_host(running):
+    announce("hhhh", 0.0)   # the host, also as seen by older code that only compares start times
+    assert not hosts.leader()
