@@ -21,6 +21,13 @@
 // In Velxio: Camera button = your webcam, Mic button = your microphone (off = test pattern / 440 Hz tone).
 // Display + speaker: the XIAO has none, so HAS_DISPLAY adds "display":true to every reading and the backend opens a
 // small window on the laptop that acts as the room's touch display and speaker while this board runs (app/display.py).
+// Door light: an RGB LED (WS2812 / NeoPixel, data in on D1 = GPIO2) shows the room's state to people in the corridor.
+// The backend works it out from the bookings (app/room_light.py) and publishes one word to
+// aau-hack26/rooms/<room>/light every few seconds; the board picks the colour and blinks it. The XIAO's own orange LED
+// (GPIO21) is on while the room is taken. No word for 15 s (backend down) = dim white "offline".
+// Room temperature: an NTC thermometer module (Velxio "NTC Temperature Sensor": 10 kOhm at 25 C, beta 3950, 10 kOhm
+// pull-up; VCC to 3V3, GND to GND, OUT to D0 = GPIO1) adds "temp_c" to every reading. In Velxio an unwired pin reads
+// 0, so nothing is sent without one; on a real board without the module set HAS_TEMP 0 (a loose pin reads noise).
 // Libraries: Chirale_TensorFlowLite, PubSubClient. Files: sketch.ino + person_model.h (+ frame_key.h).
 #include <WiFi.h>
 #include <PubSubClient.h>
@@ -36,6 +43,7 @@
 #include "person_model.h"
 #define HAS_DISPLAY 1   // 0: no display window for this room
 #define SEND_SPEECH 0   // 1 on a real board: stream speech for voice commands (0: Velxio, see above)
+#define HAS_TEMP 1      // 0: no NTC thermometer on D0
 #if __has_include("frame_key.h")
 #include "frame_key.h"
 #define SEND_FRAMES 1
@@ -49,6 +57,10 @@ const int MQTT_PORT = 1883;
 const uint32_t FRAME_EVERY_MS = 250;         // at most ~4 frames per second
 const float ARRIVAL_SCORE = 0.70;            // backup model: one frame this sure = present
 const float VOTE_SCORE = 0.60;               // ... or 2 of the last 3 frames at least this sure
+const int LIGHT_PIN = 2;                     // D1: WS2812 data in
+const int USER_LED = 21;                     // the XIAO's orange LED, on when LOW
+const uint32_t LIGHT_STALE_MS = 15000;       // no word from the backend for this long = offline
+const int TEMP_PIN = 1;                      // D0: NTC module OUT (analog)
 const uint32_t SERVER_SILENT_MS = 8000;      // no count from the backend for this long: the board counts by itself
 
 // Seeed's camera pin map for the Sense board (same as Velxio's camera example)
@@ -321,19 +333,72 @@ void micTask(void*) {
   }
 }
 
+// Room temperature in C from the NTC module, or NAN when none is wired (the pin reads empty or full scale).
+// OUT = 3.3 V * R_ntc / (R_ntc + 10k); the beta formula turns R_ntc into a temperature. Velxio's ADC is linear
+// (raw = mV * 4095 / 3300); a real board's ADC is less so (about +-1 C here; analogReadMilliVolts() is more exact).
+float roomTempC() {
+  uint32_t sum = 0;
+  for (int i = 0; i < 8; i++) sum += analogRead(TEMP_PIN);
+  const float raw = sum / 8.0;
+  if (raw < 40 || raw > 4055) return NAN;
+  const float ratio = raw / 4095.0;
+  const float r = 10000.0 * ratio / (1.0 - ratio);
+  const float t = 1.0 / (1.0 / 298.15 + log(r / 10000.0) / 3950.0) - 273.15;
+  return t < -40 ? -40 : t > 125 ? 125 : t;   // the backend takes -40..125 C
+}
+
 WiFiClient net;
 PubSubClient mqtt(net);
-String readingsTopic, frameTopic, audioTopic, countTopic;
+String readingsTopic, frameTopic, audioTopic, lightTopic, countTopic;
 volatile uint32_t serverCountAt = 0;               // millis() of the backend's last count (0 = none yet)
-
-// The only subscription: the backend counted one of our frames.
-void onMessage(char*, byte*, unsigned int) {
-  serverCountAt = millis();
-  if (serverCountAt == 0) serverCountAt = 1;
-}
 
 bool serverCounts() {
   return SEND_FRAMES && serverCountAt != 0 && millis() - serverCountAt < SERVER_SILENT_MS;
+}
+
+// --- door light: the backend says the state, the board shows it ---
+char lightWord[12] = "";                     // free, soon, shared, busy, ghost, break, sos, closed
+uint32_t lightAt = 0;                        // millis() of the last word (0 = none yet)
+
+// Two subscriptions: the backend counted one of our frames (count), and the door light's state (light).
+void onMessage(char* topic, byte* payload, unsigned int len) {
+  if (countTopic == topic) {
+    serverCountAt = millis();
+    if (serverCountAt == 0) serverCountAt = 1;
+    return;
+  }
+  if (lightTopic != topic) return;
+  const unsigned int n = min(len, (unsigned int)sizeof lightWord - 1);
+  char word[sizeof lightWord];
+  memcpy(word, payload, n);
+  word[n] = 0;
+  if (strcmp(word, lightWord)) Serial.printf("light: %s\n", word);
+  strcpy(lightWord, word);
+  lightAt = millis() | 1;
+}
+
+// Colour and blink of the current state; called often (every ~20 ms while waiting), writes the LED only on a change.
+void showLight() {
+  static uint32_t shown = 0xFFFFFFFF;
+  uint32_t rgb = 0x101010;                   // offline: dim white
+  int blinkMs = 0;
+  bool taken = false;
+  if (lightAt && millis() - lightAt < LIGHT_STALE_MS) {
+    const String w = lightWord;
+    if (w == "free") rgb = 0x00C000;
+    else if (w == "soon") { rgb = 0x00C000; blinkMs = 500; }
+    else if (w == "shared") { rgb = 0xC08000; taken = true; }
+    else if (w == "busy") { rgb = 0xC00000; taken = true; }
+    else if (w == "ghost") { rgb = 0x7000C0; blinkMs = 500; taken = true; }
+    else if (w == "break") { rgb = 0x0030C0; taken = true; }
+    else if (w == "sos") { rgb = 0xFF0000; blinkMs = 150; taken = true; }
+    else rgb = 0;                            // closed (or a word this sketch doesn't know): off
+  }
+  if (blinkMs && (millis() / blinkMs) % 2) rgb = 0;
+  digitalWrite(USER_LED, taken ? LOW : HIGH);
+  if (rgb == shown) return;
+  shown = rgb;
+  rgbLedWrite(LIGHT_PIN, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF);
 }
 
 bool mqttReady() {
@@ -341,6 +406,7 @@ bool mqttReady() {
   if (mqtt.connected()) return true;
   String id = String("xiao-") + String((uint32_t)ESP.getEfuseMac(), HEX);
   if (mqtt.connect(id.c_str())) {
+    mqtt.subscribe(lightTopic.c_str());      // retained: the current state arrives right away
     if (SEND_FRAMES) mqtt.subscribe(countTopic.c_str());
     return true;
   }
@@ -420,6 +486,8 @@ void sendSpeech() {}
 void setup() {
   Serial.begin(115200);
   delay(300);
+  pinMode(USER_LED, OUTPUT);
+  showLight();                               // dim white until the backend sends the room's state
   sealed = (uint8_t*)heap_caps_malloc(SEALED_MAX, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   camOk = startCamera();
   if (camOk) Serial.printf("CAM OK (%dx%d)\n", FW, FH);
@@ -445,9 +513,11 @@ void setup() {
   readingsTopic = String("aau-hack26/rooms/") + ROOM_ID + "/readings";
   frameTopic = String("aau-hack26/rooms/") + ROOM_ID + "/frame";
   audioTopic = String("aau-hack26/rooms/") + ROOM_ID + "/audio";
+  lightTopic = String("aau-hack26/rooms/") + ROOM_ID + "/light";
   countTopic = String("aau-hack26/rooms/") + ROOM_ID + "/count";
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
   mqtt.setCallback(onMessage);
+  mqttReady();
 }
 
 uint32_t lastFrame = 0, sent = 0, failed = 0;
@@ -457,12 +527,15 @@ void loop() {
   while (millis() - lastFrame < FRAME_EVERY_MS) {   // speech goes out as soon as it is there
     sendSpeech();
     mqtt.loop();
+    showLight();
     delay(20);
   }
   lastFrame = millis();
   String json = String("{\"room_id\":\"") + ROOM_ID + "\"";
   const float db = !micOk ? -1 : SEND_SPEECH ? levelDb : quickDb();
   if (db >= 0) json += ",\"noise_db\":" + String(db, 1);
+  const float tempC = HAS_TEMP ? roomTempC() : NAN;
+  if (!isnan(tempC)) json += ",\"temp_c\":" + String(tempC, 1);
   if (HAS_DISPLAY) json += ",\"display\":true";
   if (SEND_SPEECH ? (bool)utterance : speechNow(db)) json += ",\"speech\":true";
 
@@ -491,4 +564,5 @@ void loop() {
   if (mqttReady()) mqtt.publish(readingsTopic.c_str(), json.c_str());
   Serial.println(json);
   mqtt.loop();
+  showLight();
 }

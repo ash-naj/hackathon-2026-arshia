@@ -88,9 +88,12 @@ def sensor(conn: sqlite3.Connection, room_id: str, now: datetime) -> dict:
     row = conn.execute("SELECT * FROM readings WHERE room_id = ?", (room_id,)).fetchone()
     cutoff = now - (BOARD_STALE if room_id == BOARD_ROOM else SENSOR_STALE)
     out = {"noise_db": None, "people": None, "empty_since": None, "left_items": None, "counted": None, "people_at": None,
+           "temp_c": None,
            "heard_at": max((parse(row[k]) for k in ("noise_at", "people_at") if row and row[k]), default=None)}
     if row and row["noise_at"] and parse(row["noise_at"]) >= cutoff:
         out["noise_db"] = row["noise_db"]
+    if row and row["temp_at"] and parse(row["temp_at"]) >= cutoff:
+        out["temp_c"] = row["temp_c"]
     if row and row["people_at"] and parse(row["people_at"]) >= cutoff:
         out["people_at"] = parse(row["people_at"])
         out["people"] = row["people"]
@@ -187,6 +190,14 @@ def simulated(room: sqlite3.Row, current: list[sqlite3.Row], now: datetime) -> t
     return round(noise, 1), people
 
 
+def simulated_temp(room: sqlite3.Row, people: int, now: datetime) -> float:
+    """Room temperature for a room without a sensor: a heated room in winter, 20.5-22.5 °C by room, drifting slowly
+    (+-0.3 °C over about an hour), and people warm it a little (+0.1 °C each, at most +1.5 °C)."""
+    base = random.Random(f"{room['id']}|temp").uniform(20.5, 22.5)
+    drift = 0.3 * math.sin(now.timestamp() / 600 + random.Random(room["id"]).uniform(0, 2 * math.pi))
+    return round(base + drift + min(1.5, 0.1 * people), 1)
+
+
 def room_state(conn: sqlite3.Connection, room: sqlite3.Row, now: datetime) -> dict:
     """What the room looks like right now: status, noise, people, free seats and current bookings."""
     current = current_bookings(conn, room["id"], now)
@@ -201,6 +212,8 @@ def room_state(conn: sqlite3.Connection, room: sqlite3.Row, now: datetime) -> di
     # the board room is never made up: while its board is offline only the bookings count (no simulated walk-ins)
     people = seen["people"] if seen["people"] is not None else booked if board else sim_people
     is_live = board and seen["heard_at"] is not None and now - seen["heard_at"] <= LIVE_STALE
+    # temperature: the board room's own thermometer (None while it sends none); every other room is simulated
+    temp_c = seen["temp_c"] if board else simulated_temp(room, people, now) if simulating() else None
     exclusive = any(b["mode"] == "full" for b in current)
     bookable = not room["closed"] and room["capacity"] < BOOKABLE_BELOW
     seats_free = 0 if exclusive or not bookable else max(0, room["capacity"] - max(booked, people))
@@ -225,7 +238,7 @@ def room_state(conn: sqlite3.Connection, room: sqlite3.Row, now: datetime) -> di
     return {"id": room["id"], "label": room["label"], "building": room["id"].split(".")[0], "floor": room["floor"],
             "name": room["name"], "capacity": room["capacity"],
             "rating": round(rating["avg"], 1) if rating["votes"] else None, "votes": rating["votes"],
-            "status": status, "noise_db": round(noise_db, 1),
+            "status": status, "noise_db": round(noise_db, 1), "temp_c": None if temp_c is None else round(temp_c, 1),
             "noise_class": noise_class(noise_db), "people": people, "seats_free": seats_free, "board": board,
             "bookable": bookable,
             "live": is_live, "sensor": seen["people"] is not None, "left_items": seen["left_items"] or 0,
@@ -252,8 +265,11 @@ def room_problem(conn: sqlite3.Connection, room: sqlite3.Row, start: datetime, e
         return "Room is already booked for that time"
     if any(b["mode"] == "full" for b in others):
         return "Room is booked exclusively for that time"
-    if {PURPOSE_CLASS[purpose], *(PURPOSE_CLASS[b["purpose"]] for b in others)} >= {"quiet", "loud"}:
+    classes = {PURPOSE_CLASS[purpose], *(PURPOSE_CLASS[b["purpose"]] for b in others)}
+    if classes >= {"quiet", "loud"}:
         return "Quiet and loud bookings can't share a room"
+    if "quiet" in classes and len(classes) > 1:   # group work and meetings talk: quiet study shares only with itself
+        return "Quiet study only shares a room with quiet study"
     state = room_state(conn, room, now) if start <= now < end else None
     t = start
     while t < end:
@@ -334,12 +350,26 @@ def end_break(conn: sqlite3.Connection, room_id: str, now: datetime) -> None:
 
 def suggest(conn: sqlite3.Connection, start: datetime, hours: float, mode: str, seats: int, purpose: str,
             now: datetime, exclude: str | None = None) -> list[dict]:
-    """Rooms that can take this booking: quietest first for quiet study, otherwise the tightest fit."""
+    """Rooms that can take this booking: quietest first for quiet study, otherwise the tightest fit.
+    Each room also says how loud it is expected to be then (`noise_then`) and how many seats others have booked
+    (`sharers`): the live noise only counts for a booking that starts now; later, only the bookings say it."""
     end = start + timedelta(hours=hours)
-    fits = [room_state(conn, room, now) for room in listed_rooms(conn)
-            if room["id"] != exclude and room_problem(conn, room, start, end, mode, seats, purpose, now) is None]
+    fits = []
+    for room in listed_rooms(conn):
+        if room["id"] == exclude or room_problem(conn, room, start, end, mode, seats, purpose, now) is not None:
+            continue
+        state = room_state(conn, room, now)
+        others = overlapping(conn, room["id"], start, end)
+        expected = loudest(others) or "quiet"
+        if start <= now < end:
+            expected = max(expected, state["noise_class"], key=NOISE_ORDER.index)
+        sharers = max((sum(b["seats"] for b in others if b["start"] < fmt(t + SLOT) and b["end"] > fmt(t))
+                       for t in (start + SLOT * i for i in range(int((end - start) / SLOT)))), default=0)
+        fits.append({**state, "noise_then": expected, "sharers": sharers})
     if PURPOSE_CLASS[purpose] == "quiet":
-        return sorted(fits, key=lambda r: (r["noise_db"], r["capacity"], r["id"]))
+        live = start <= now < end
+        return sorted(fits, key=lambda r: (NOISE_ORDER.index(r["noise_then"]), r["sharers"],
+                                           r["noise_db"] if live else 0, r["capacity"], r["id"]))
     return sorted(fits, key=lambda r: (r["capacity"] - seats, r["noise_db"], r["id"]))
 
 
@@ -442,19 +472,23 @@ def rate_room(conn: sqlite3.Connection, user_id: int, room_id: str, stars: int, 
 
 
 def record_reading(conn: sqlite3.Connection, room_id: str, noise_db: float | None, people: int | None,
-                   now: datetime, left_items: int | None = None, counted: bool = True) -> None:
+                   now: datetime, left_items: int | None = None, counted: bool = True,
+                   temp_c: float | None = None) -> None:
     """`counted` is False when `people` only says yes/no (1 or 0) from a presence model, not a head count."""
     get_room(conn, room_id)
-    if noise_db is None and people is None:
-        raise ApiError(400, "Send noise_db, people or both")
+    if noise_db is None and people is None and temp_c is None:
+        raise ApiError(400, "Send noise_db, people or temp_c")
     old = conn.execute("SELECT * FROM readings WHERE room_id = ?", (room_id,)).fetchone()
     stamp = now.isoformat()
     row = dict(old) if old else {"room_id": room_id, "noise_db": None, "noise_at": None, "people": None,
-                                 "people_at": None, "empty_since": None, "left_items": None, "counted": None}
+                                 "people_at": None, "empty_since": None, "left_items": None, "counted": None,
+                                 "temp_c": None, "temp_at": None}
     if left_items is not None:                      # items left behind, counted on the board after people leave
         row["left_items"] = left_items
     if noise_db is not None:
         row.update(noise_db=noise_db, noise_at=stamp)
+    if temp_c is not None:
+        row.update(temp_c=temp_c, temp_at=stamp)
     if people is not None:
         before = sensor(conn, room_id, now)
         if people > 0:
@@ -465,8 +499,8 @@ def record_reading(conn: sqlite3.Connection, room_id: str, noise_db: float | Non
             empty_since = stamp  # just became empty, or the sensor is back after a gap: the timer starts now
         row.update(people=people, people_at=stamp, empty_since=empty_since, counted=int(counted))
     conn.execute("INSERT OR REPLACE INTO readings (room_id, noise_db, noise_at, people, people_at, empty_since, "
-                 "left_items, counted) VALUES (:room_id, :noise_db, :noise_at, :people, :people_at, :empty_since, "
-                 ":left_items, :counted)", row)
+                 "left_items, counted, temp_c, temp_at) VALUES (:room_id, :noise_db, :noise_at, :people, :people_at, "
+                 ":empty_since, :left_items, :counted, :temp_c, :temp_at)", row)
     if people:
         conn.execute("UPDATE bookings SET checked_in_at = ? WHERE room_id = ? AND status = 'active' "
                      "AND checked_in_at IS NULL AND start <= ? AND end > ?", (stamp, room_id, fmt(now), fmt(now)))

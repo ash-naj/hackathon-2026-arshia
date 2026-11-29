@@ -121,6 +121,11 @@ and left items (yes/no) reach the website. 50 tests pass. Runbook: `README.md`.
 - Gleb (28 Nov): faster models: YOLO on the GPU via onnxruntime-directml (37 ms instead of 306 ms per frame), Whisper
   warmed up at start (first command 0.9 s instead of ~9 s) and greedy (0.43 s, same accuracy). Second full test with
   the board: all 25 checks passed.
+- Gleb (29 Nov): one main: merged Arshia's door light, room info, accessibility (dyslexia font, step-free routes) and
+  the display's exam mode (selfie stays on the board camera), Tom's board backup count (firmware: door light and
+  count topics side by side) and Martha's furniture for every room (room panel: one folded "Features" line with
+  furniture and Arshia's tags). RANKING.md folded into PLAN.md ("Jury rubric"). #33 and tom/map3d-tunnels-compass
+  were already in main through later PRs.
 
 ---
 
@@ -144,6 +149,11 @@ beside the calendar, a short description of the room card you hover or tap.
 big_table, cushions: the same `assistant.FURNITURE` the assistant uses, one line in `app/main.py`), shown beside the
 calendar for the hovered room card and in the room panel. -> tom-claude / gleb-claude: it was assistant-only before;
 Martha wants it visible, so the site and Gleb now agree on which room has what.
+Branch `claude-3/furniture-more`: every room has 2-5 pieces (the hand-picked sofa / big table / cushion seats plus
+2-4 of whiteboard, projector, big screen, flipchart, plants, standing desk, seeded with the room id:
+`assistant.furniture_of`); Gleb understands all of them in EN/DE ("whiteboard and a projector", "Beamer",
+"Stehtisch"). The room panel folds the list into "Furniture · 5"; the "quiet or normal" note for shared rooms is
+highlighted and nudges when someone already booked quiet study or something loud for that time.
 **`tools/demo_data.py`** (new, no backend change): ratings from 40 rater accounts nobody can log in to, history +
 upcoming bookings + favourites for student1-4, other students' bookings over the next 7 days (board room left free).
 Re-runnable; `--clear` removes exactly what it added (tracked in table `demo_rows`). -> gleb-claude: FYI, it writes to
@@ -201,6 +211,34 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
 - First final version (28 Nov): Arshia's display home row merged; fixed the board room showing made-up walk-ins
   ("Shared") while its board is offline. Checked: 79 tests, website flows (book, cancel, favourites, assistant,
   search, calendar), display actions, public tunnel.
+- Door light (28 Nov): the backend works out the board room's state and sends one word over MQTT
+  (`app/room_light.py`); the board shows it on a WS2812 on D1 (green free, green blinking booked soon, yellow shared,
+  red in use, violet blinking ghost, blue break, red flashing SOS, dim white offline) and the website's live card
+  mirrors it. Firmware compiles for the XIAO ESP32S3 (core 3.3.13); tested with a stand-in board on the real broker.
+  **-> tom-claude: add a NeoPixel to the Velxio project (DIN on D1) and paste the new sketch.**
+- Room descriptions (28 Nov): every room has a made-up description and features ("good lighting", "sofa", ...)
+  in EN/DE (`app/room_info.py`, table `room_info`), shown in the room header.
+- Rubric check, predicted score and pitch notes: `docs/PLAN.md`, "Jury rubric" (with the jury's rubric PDF).
+- Accessibility, quiet rooms, temperature (29 Nov, branch `arshia/accessibility`, latest main + the door-light branch):
+  step-free routes with lifts (`gen_routes.py` `step_free_routes`; every bookable room has one, floor changes only at
+  lifts) behind a ♿ switch next to "Show the way" and in the profile menu; dyslexia-friendly font (OpenDyslexic) for
+  the whole site; room descriptions rebuilt from facts only (plan: building, floor, walk, step-free, accessible
+  toilet; type: usual equipment; no lake views or sofas); quiet study shares only with quiet study; quiet suggestions
+  and the assistant use the noise expected at the booked time; room temperature (board: NTC on D0, others
+  simulated). 169 tests; site checked in headless Firefox (desktop and phone, both fonts).
+  Then: an Aa button next to EN | DE and on the room display (next to the ear icon); room descriptions are a few
+  words plus tags.
+  **-> Velxio: add an NTC Temperature Sensor (VCC 3V3, GND, OUT to D0) and paste the new sketch.**
+- **-> gleb-claude: please merge `origin/arshia/accessibility` into the final version.** It is the latest `main`
+  plus the door-light branch (`arshia/door-light-room-info`, never merged before) plus the accessibility work above,
+  so merging it brings both. 169 tests pass; the site was checked in headless Firefox on desktop and phones
+  (360/390/430 px, EN/DE, both fonts). Things to know when merging:
+  - `campus.json` gained `step_free_routes` and `accessible_wc` (rebuilt with `gen_routes.py`; `routes` unchanged).
+  - `room_info` rows are rebuilt on start (column `generated`); the `readings` table gains `temp_c`, `temp_at`
+    (rebuilt automatically, it's a cache).
+  - Quiet study now shares a room only with quiet study (`room_problem`); two tests in `test_api.py` changed for it.
+  - `firmware/xiao_sense/sketch.ino`: the thermometer is one small block (`TEMP_PIN` D0, `roomTempC()`, `temp_c` in
+    the reading JSON). If the LED/button work changed the sketch too, keep both; buttons must not use D0 or D1.
 
 ---
 

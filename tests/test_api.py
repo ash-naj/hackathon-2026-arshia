@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app import booking, campus_sim, clock, db, display, main
+from app import assistant, booking, campus_sim, clock, db, display, main
 
 NOW = datetime(2026, 11, 27, 10, 5)
 
@@ -102,8 +102,9 @@ def test_rooms_are_floor_one_with_real_numbers(app_env):
 
 def test_room_lists_its_furniture(app_env):
     c = TestClient(main.app)
-    assert room(c, "V.1.08")["furniture"] == ["sofa", "cushions"]   # the same list the assistant uses
-    assert room(c, "V.1.07a")["furniture"] == []
+    has = room(c, "V.1.08")["furniture"]
+    assert has[:2] == ["sofa", "cushions"] and set(has) == assistant.furniture_of("V.1.08")   # the assistant's list
+    assert all(len(room(c, r["id"])["furniture"]) >= 2 for r in c.get("/api/rooms").json() if r["bookable"])
 
 
 def test_search_suggestions(app_env):
@@ -189,13 +190,22 @@ def test_quiet_and_loud_dont_mix(app_env):
     assert book(a, purpose="quiet_study").status_code == 201
     r = book(b, purpose="gaming")
     assert r.status_code == 409 and "Quiet and loud" in r.json()["error"]
-    assert book(b, purpose="group_study").status_code == 201
+    r = book(b, purpose="group_study")   # group work talks too: quiet study shares only with quiet study
+    assert r.status_code == 409 and "only shares a room with quiet study" in r.json()["error"]
+    assert book(b, purpose="quiet_study").status_code == 201
+
+
+def test_quiet_study_never_joins_a_talking_room(app_env):
+    a, b = user(1), user(2)
+    assert book(a, purpose="group_study").status_code == 201
+    r = book(b, purpose="quiet_study")
+    assert r.status_code == 409 and "only shares a room with quiet study" in r.json()["error"]
+    assert book(b, purpose="meeting").status_code == 201   # talking with talking is fine
 
 
 def test_quiet_study_refused_in_noisy_room(app_env):
     a, b = user(1), user(2)
-    book(a, room="V.1.02", start="2026-11-27T10:00", purpose="meeting")
-    reading(a, "V.1.02", people=3, noise_db=55)
+    reading(a, "V.1.02", people=3, noise_db=55)   # people talking there without a booking
     r = book(b, room="V.1.02", start="2026-11-27T10:00", purpose="quiet_study")
     assert r.status_code == 409 and "too noisy" in r.json()["error"]
 

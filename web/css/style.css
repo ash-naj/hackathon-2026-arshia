@@ -440,6 +440,17 @@ dialog::backdrop { background: rgb(10 8 30 / 45%); backdrop-filter: blur(6px); -
   backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--border);
 }
 .sheet-title { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+/* Room description (app/room_info.py) between the title and the buttons */
+.room-about { flex: 1 1 320px; min-width: 0; max-width: 560px; align-self: center; }
+.room-about p { margin: 0 0 8px; font-size: 14px; font-weight: 600; line-height: 1.45; color: var(--text); }
+.feature-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.feature-chips li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--pill);
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.cal-room-in .feature-chips { margin-top: 6px; }
+@media (max-width: 1100px) {
+  .sheet-head { flex-wrap: wrap; }
+  .room-about { order: 3; flex-basis: 100%; max-width: none; }
+}
 .sheet-title h2 { font-size: 30px; }
 .sheet-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .meta { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 3px 10px; border-radius: var(--pill); background: var(--surface-2); }
@@ -740,7 +751,7 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .board-top .live-badge { margin-left: auto; }
 .board-chip { width: 22px; height: 22px; fill: none; stroke: var(--live); stroke-width: 1.8; stroke-linecap: round; }
 .board-card.off .board-chip { stroke: var(--muted); }
-.board-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 8px; }
+.board-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; margin: 12px 0 8px; }
 .board-stat .big { font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .board-stat .big small { font-size: 16px; font-weight: 700; color: var(--muted); }
 .board-stat .big.quiet { color: var(--free); }
@@ -757,6 +768,19 @@ details.history .booking { opacity: .7; margin-top: 8px; }
 .noise-line polyline { fill: none; stroke: var(--live); stroke-width: 1.5; vector-effect: non-scaling-stroke;
   stroke-linejoin: round; }
 .board-hw { margin: 6px 0 0; }
+/* The board's door LED, mirrored (app/room_light.py: same colours as the WS2812 on the board) */
+.board-light { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.door-led { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--c, #888);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--c, #888) 60%, transparent); }
+.door-led.free, .door-led.soon { --c: #16a34a; }
+.door-led.shared { --c: #eab308; }
+.door-led.busy, .door-led.sos { --c: #dc2626; }
+.door-led.ghost { --c: #8b5cf6; }
+.door-led.break { --c: #2563eb; }
+.door-led.closed { --c: #555; box-shadow: none; }
+.door-led.soon, .door-led.ghost { animation: led-blink 1s steps(2, jump-none) infinite; }
+.door-led.sos { animation: led-blink .3s steps(2, jump-none) infinite; }
+@keyframes led-blink { 50% { opacity: .15; } }
 
 /* Room assistant: plain-words request -> best rooms */
 .assistant { margin: 18px 0; padding: 16px 18px; border-radius: var(--radius); background: var(--surface);
@@ -972,7 +996,7 @@ h1, h2, h3, .brand-name, .picker-title, .sheet-title h2, .pick-id, .map-info-id,
 .search input { transition: padding .4s var(--ease), border-color .2s, box-shadow .2s, background .2s; }
 .search-field .icon, .kbd { transition: left .4s var(--ease), opacity .25s var(--ease); }
 .top-actions { transition: gap .4s var(--ease); }
-.top-actions > .top-lang, #notes-btn, #mine-btn {
+.top-actions > .top-lang, .top-actions > .top-font, #notes-btn, #mine-btn {
   max-width: 260px; transition: max-width .45s var(--ease), opacity .25s var(--ease), padding .45s var(--ease), border-width .45s, margin .45s;
 }
 .menu-wrap { position: relative; }
@@ -999,7 +1023,7 @@ body.scrolled .topbar.search-open .search { width: min(440px, 100%); }
 body.scrolled .topbar.search-open .search input { padding-right: 44px; cursor: text; }
 body.scrolled .topbar.search-open .search input::placeholder { color: var(--muted); }
 body.scrolled .top-actions { gap: 0; }
-body.scrolled .top-actions > .top-lang, body.scrolled #notes-btn, body.scrolled #mine-btn {
+body.scrolled .top-actions > .top-lang, body.scrolled .top-actions > .top-font, body.scrolled #notes-btn, body.scrolled #mine-btn {
   max-width: 0; opacity: 0; padding-left: 0; padding-right: 0; border-width: 0; margin: 0; overflow: hidden; pointer-events: none;
 }
 body.scrolled .avatar { box-shadow: var(--shadow); }
@@ -1057,6 +1081,7 @@ body.scrolled .menu-quick { display: grid; }
   .sheet-head .sheet-tools { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
   .sheet-tools .btn-sm { padding-inline: 9px; font-size: 13px; white-space: nowrap; }
   .sheet-tools .icon-btn { width: 34px; height: 34px; flex: none; }
+  .room-about { order: -1; margin-top: 10px; max-width: none; }   /* under the title (the column is reversed) */
   .sheet-col { padding: 16px 16px 20px; }
 }
 @media (max-width: 560px) {
@@ -1120,7 +1145,6 @@ body.scrolled .menu-quick { display: grid; }
 .night-fold .ic { width: 15px; height: 15px; }
 
 /* What is in the room: one quiet line under the room facts */
-.room-kit { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 
 /* Beside the calendar: short description of the hovered / tapped room card */
 .cal { grid-template-columns: minmax(0, 320px) auto minmax(0, 1fr); }
@@ -1137,12 +1161,65 @@ body.scrolled .menu-quick { display: grid; }
 /* Under "Open to share": shared rooms are quiet or normal, never quiet and loud together */
 .share-rule { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
 .share-rule .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.share-rule { padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); transition: background .3s, border-color .3s, color .3s; }
+.share-rule.on { color: var(--text); background: color-mix(in srgb, var(--shared) 12%, var(--surface)); border-color: color-mix(in srgb, var(--shared) 45%, var(--border)); }
+.share-rule.on .ic { color: var(--shared); }
+.share-rule.nudge { animation: rule-nudge .7s var(--ease) 1; }
+@keyframes rule-nudge { 0%, 100% { transform: none; } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
 
 /* assistant: the room it picks for a furniture wish, and the furniture a room has */
 .ask-pick { margin: 8px 0 4px; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 600;
   background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
 .ask-has { color: var(--accent); font-weight: 600; }
 
+/* Accessibility (web/js/a11y.js): the profile menu's switches, the step-free toggle next to "Show the way", and the
+   dyslexia-friendly font (OpenDyslexic, web/fonts, SIL Open Font License) for the whole site */
+@font-face { font-family: "OpenDyslexic"; src: url("../fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 100 600; font-display: swap; }
+@font-face { font-family: "OpenDyslexic"; src: url("../fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 601 1000; font-display: swap; }
+html.dyslexic {
+  --font-body: "OpenDyslexic", "Instrument Sans", system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-mono: var(--font-body);
+}
+/* OpenDyslexic is very wide (about 1.6x): scaled down by its x-height so the layout still fits. On every element,
+   because the `font` shorthand (body, inputs) resets font-size-adjust */
+html.dyslexic, html.dyslexic * { font-size-adjust: 0.44 !important; }
+html.dyslexic body { font-family: var(--font-body); letter-spacing: 0; line-height: 1.6; }
+#menu { max-height: calc(100vh - 84px); overflow-y: auto; }
+.a11y-list { display: grid; gap: 2px; margin-bottom: 12px; }
+.a11y-toggle .switch { flex: none; margin-left: auto; width: 30px; height: 18px; border-radius: 999px; background: var(--border);
+  position: relative; transition: background var(--speed) var(--ease); }
+.a11y-toggle .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; box-shadow: var(--shadow-sm); transition: transform var(--speed) var(--ease); }
+.a11y-toggle[aria-pressed="true"] .switch { background: var(--brand); }
+.a11y-toggle[aria-pressed="true"] .switch::after { transform: translateX(12px); }
+.a11y-toggle span:not(.switch) { line-height: 1.3; }
+.font-btn { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 0; border-radius: var(--radius);
+  background: var(--surface-2); font-weight: 700; font-size: 12px; color: var(--muted); white-space: nowrap;
+  transition: all var(--speed) var(--ease); }
+/* the "Aa" is drawn in the dyslexia font itself, so the button shows what it does */
+.font-aa { font-family: "OpenDyslexic", var(--font-body); font-weight: 700; font-size: 14px; font-size-adjust: none !important; }
+@media (max-width: 1200px) { .font-btn [data-i18n="font_btn"] { display: none; } }   /* only "Aa": keeps the search wide */
+@media (max-width: 900px) { .top-actions > .top-font { display: none; } }   /* phones: in the profile menu, like EN | DE */
+@media (max-width: 430px) {   /* the room panel's buttons fit in one row: "Copy link" is just its icon */
+  .sheet-tools .share-btn { padding-inline: 8px; }
+  .sheet-tools .share-btn .ic { display: inline-block; width: 17px; height: 17px; }
+  .sheet-tools .share-btn span { display: none; }
+}
+.font-btn:hover { color: var(--text); }
+.font-btn[aria-pressed="true"] { background: var(--brand); color: #fff; }
+.share-btn .ic { display: none; }   /* shown instead of the words on small phones (below) */
+.step-btn { padding-inline: 8px; }
+.step-btn .ic { width: 17px; height: 17px; }
+.step-btn[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
 /* the board is counting by itself (emergency backup) */
 .board-backup { margin: 6px 0 0; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--text);
   background: color-mix(in srgb, var(--shared) 14%, transparent); }
+/* Room panel: the furniture list folded into one small line */
+.kit-fold { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+.kit-fold summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; list-style: none; font-weight: 600; }
+.kit-fold summary::-webkit-details-marker { display: none; }
+.kit-fold summary::after { content: "+"; font-weight: 700; }
+.kit-fold[open] summary::after { content: "–"; }
+.kit-fold summary:hover { color: var(--text); }
+.kit-fold .room-kit { margin-top: 4px; }

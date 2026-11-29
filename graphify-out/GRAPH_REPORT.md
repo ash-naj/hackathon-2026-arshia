@@ -1,17 +1,17 @@
 # Graph Report - hackathon-2026  (2026-11-29)
 
 ## Corpus Check
-- 45 files · ~123,151 words
+- 52 files · ~137,664 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 10 file(s) not represented in the graph (top: .tflite 4, (none) 2, .example 1)
+- Unclassified: 12 file(s) not represented in the graph (top: .tflite 4, (none) 2, .woff2 2)
 
 ## Summary
-- 865 nodes · 2294 edges · 49 communities (32 shown, 17 thin omitted)
-- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 45 edges (avg confidence: 0.89)
+- 970 nodes · 2562 edges · 59 communities (43 shown, 16 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 47 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b2115c1a`
+- Built from commit: `44e0358f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,116 +19,118 @@
 - hackathon-2026
 - AGENTS.md
 - app.js
-- Launcher
+- room_detail
+- lifespan
 - gen_campus.py
-- vision.py
-- PLAN: Smart Campus Room Booking (Infineon challenge), building V
-- re
-- test_api.py
-- now
-- main.py
-- api.js
-- plan2d.js
-- count
-- suggest
-- createPicker
+- mqtt_feed.py
 - booking.py
-- webcam.py
-- voice.py
+- tunnel.py
+- test_api.py
+- main.py
+- fixture
+- plan2d.js
+- Launcher
 - ApiError
+- api.js
+- datetime
+- display_state
+- count
+- Request
 - db.py
-- json
+- vision.py
 - test_voice.py
 - display.py
-- save_reading
-- test_display.py
-- Voice
-- display_room
-- building3d.js
-- gen_routes.py
-- gen_routes.py
-- fixture
-- qr_svg
-- lifespan
+- display_selfie
+- room_light.py
+- datetime
+- demo_data.py
 - PLAN: Smart Campus Room Booking (Infineon challenge), building V
-- LaptopMic
 - test_vision.py
-- mqtt_feed.py
-- find_browser
-- upgrade
-- heard
-- load_token
+- t
+- ApiError
+- vosk_model
+- room_problem
+- toast
+- main
+- assistant.py
+- now
+- openRoom
+- room_info.py
+- renderForm
+- connect
+- wireSheet
+- mapIsFull
+- Live Lab test: real PSOC Edge E84 -> website (27 Nov, 23:10-23:36)
+- suggest
+- ghost_deadline
+- save_reading
 
 ## God Nodes (most connected - your core abstractions)
-1. `t()` - 56 edges
-2. `user()` - 51 edges
-3. `book()` - 44 edges
-4. `room()` - 36 edges
-5. `now()` - 31 edges
-6. `main()` - 30 edges
-7. `esc()` - 25 edges
-8. `ApiError` - 24 edges
-9. `openRoom()` - 21 edges
-10. `createPicker()` - 20 edges
+1. `user()` - 65 edges
+2. `t()` - 60 edges
+3. `book()` - 51 edges
+4. `room()` - 45 edges
+5. `now()` - 32 edges
+6. `main()` - 31 edges
+7. `esc()` - 27 edges
+8. `ApiError` - 26 edges
+9. `reading()` - 23 edges
+10. `room_state()` - 23 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `gleb-claude (Backend + integration)` --references--> `people()`  [INFERRED]
-  docs/LOG.md → web/js/i18n.js
-- `The board: XIAO ESP32S3 Sense in Velxio` --references--> `people()`  [INFERRED]
-  README.md → web/js/i18n.js
+- `claude-3 (Website UI)` --references--> `aboutRoom()`  [INFERRED]
+  docs/LOG.md → web/js/app.js
 - `Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)` --references--> `sound()`  [INFERRED]
   docs/PLAN.md → app/display.py
-- `Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)` --references--> `selfie()`  [INFERRED]
-  docs/PLAN.md → app/display.py
-- `3D campus map (tom-claude; built and working, standalone for now)` --references--> `clearRoute()`  [INFERRED]
-  docs/PLAN.md → web/map3d/building3d.js
+- `arshia (Room display page)` --references--> `room_problem()`  [INFERRED]
+  docs/LOG.md → app/booking.py
+- `claude-3 (Website UI)` --references--> `room_problem()`  [INFERRED]
+  docs/LOG.md → app/booking.py
+- `The board: XIAO ESP32S3 Sense in Velxio` --references--> `backup_count()`  [INFERRED]
+  README.md → app/main.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (49 total, 17 thin omitted)
+## Communities (59 total, 16 thin omitted)
 
 ### Community 1 - "hackathon-2026"
-Cohesion: 0.22
-Nodes (7): backup_count(), Board limits (the brief for choosing models), Graphify (code knowledge graph, saves AI tokens), hackathon-2026, Run locally, Setup, The board: XIAO ESP32S3 Sense in Velxio
+Cohesion: 0.33
+Nodes (5): Board limits (the brief for choosing models), Graphify (code knowledge graph, saves AI tokens), hackathon-2026, Run locally, Setup
 
 ### Community 2 - "AGENTS.md"
 Cohesion: 0.20
 Nodes (8): Code, Docs, Git workflow (several people push to this repo at once), graphify (code knowledge graph in `graphify-out/`), Keep usage low, Project status (update when something important lands), Secrets, Stack
 
 ### Community 3 - "app.js"
-Cohesion: 0.05
-Nodes (128): agoText(), applyMapRoute(), applyRoute(), ask(), boardCard(), bookingCard(), buildView(), busySlot() (+120 more)
+Cohesion: 0.11
+Nodes (29): agoText(), bookingCard(), checkAlerts(), coarse, dateKey(), downloadIcs(), hoursText(), loadNotes() (+21 more)
 
-### Community 5 - "Launcher"
-Cohesion: 0.22
-Nodes (4): Launcher, online(), quiet_for(), start()
+### Community 4 - "room_detail"
+Cohesion: 0.15
+Nodes (10): can_rate(), favorite_ids(), free_hours(), get_room(), likes(), my_rating(), set_favorite(), room_detail() (+2 more)
+
+### Community 5 - "lifespan"
+Cohesion: 0.50
+Nodes (4): lifespan(), frame_key(), start(), test_key_is_read_from_the_firmware_header()
 
 ### Community 6 - "gen_campus.py"
-Cohesion: 0.17
-Nodes (16): block_union(), coords(), final_clip(), floor_outlines(), is_box(), is_courtyard(), main(), pillars() (+8 more)
+Cohesion: 0.06
+Nodes (31): test_every_bookable_room_has_a_step_free_route(), test_step_free_routes_change_floors_only_in_lifts(), fetch(), main(), frame(), outside_doors(), room_doors(), stair_flights() (+23 more)
 
-### Community 7 - "vision.py"
-Cohesion: 0.15
-Nodes (3): decrypt(), Vision, test_frame_decrypts_like_the_board_encrypts()
-
-### Community 8 - "PLAN: Smart Campus Room Booking (Infineon challenge), building V"
-Cohesion: 0.20
-Nodes (8): answer(), furnished(), furniture_of(), number(), parse(), test_building_filter_and_nonsense(), test_furniture_wishes_are_understood(), test_requests_are_understood()
+### Community 8 - "booking.py"
+Cohesion: 0.16
+Nodes (11): listed_rooms(), loudest(), noise_class(), _norm(), room_state(), search(), search_rank(), simulated() (+3 more)
 
 ### Community 11 - "test_api.py"
 Cohesion: 0.05
-Nodes (83): camera_frame(), sound(), app_env(), book(), reading(), room(), sensor_until(), test_availability_slots() (+75 more)
-
-### Community 12 - "now"
-Cohesion: 0.16
-Nodes (15): now(), add_favorite(), ask_assistant(), calendar(), cancel_booking(), display_break_end(), display_camera(), display_emergency_end() (+7 more)
+Nodes (84): camera_frame(), test_board_room_temperature(), test_generated_descriptions_are_rebuilt(), test_quiet_suggestions_for_later_ignore_the_noise_now(), test_simulated_temperature_is_plausible(), app_env(), book(), reading() (+76 more)
 
 ### Community 13 - "main.py"
-Cohesion: 0.12
-Nodes (16): new_token(), BookingRequest, BreakRequest, create_booking(), Credentials, display_break(), display_sound(), login() (+8 more)
+Cohesion: 0.13
+Nodes (15): BookingRequest, BreakRequest, create_booking(), Credentials, display_break(), display_sound(), login(), logout() (+7 more)
 
-### Community 14 - "api.js"
+### Community 14 - "fixture"
 Cohesion: 0.17
 Nodes (23): ApiError, ask(), availability(), book(), calendar(), cancel(), favorites(), like() (+15 more)
 
@@ -136,103 +138,151 @@ Nodes (23): ApiError, ask(), availability(), book(), calendar(), cancel(), favor
 Cohesion: 0.36
 Nodes (7): createPlan(), render(), roomSvg(), schedule(), esc(), OUTER, YARD
 
-### Community 16 - "count"
+### Community 16 - "Launcher"
 Cohesion: 0.17
 Nodes (7): microphone(), resample(), Speech, without_gaps(), test_constant_chatter_becomes_background(), test_speech_is_cut_out_like_on_the_board(), test_velxio_gaps_are_cut_out()
 
-### Community 18 - "createPicker"
+### Community 17 - "ApiError"
+Cohesion: 0.23
+Nodes (5): ApiError, add_booking(), target(), tick(), user_id()
+
+### Community 18 - "api.js"
+Cohesion: 0.19
+Nodes (24): createPicker(), cardHtml(), cardState(), choose(), defaultStart(), drawCalendar(), drawKinds(), expected() (+16 more)
+
+### Community 19 - "datetime"
 Cohesion: 0.18
-Nodes (25): locale, createPicker(), cardHtml(), cardState(), choose(), defaultStart(), drawCalendar(), drawKinds() (+17 more)
+Nodes (14): availability(), booking_out(), calendar(), create_booking(), current_bookings(), end_break(), fmt(), overlapping() (+6 more)
 
-### Community 19 - "booking.py"
-Cohesion: 0.07
-Nodes (54): ApiError, availability(), booking_out(), calendar(), can_rate(), create_booking(), current_bookings(), end_break() (+46 more)
-
-### Community 20 - "webcam.py"
-Cohesion: 0.17
-Nodes (12): board_speech(), check_left_item(), main(), prep_96(), run_person_detect(), detect_left_items(), is_valid_new_object(), load_labels() (+4 more)
-
-### Community 23 - "voice.py"
-Cohesion: 0.13
-Nodes (8): command(), minutes_in(), next_slot(), parse_time(), run(), state(), voice_user(), vosk_model()
-
-### Community 24 - "ApiError"
-Cohesion: 0.15
-Nodes (9): public_url(), api_error(), booking_link(), current_user(), display_booking_qr(), display_selfie(), rooms(), session_user() (+1 more)
-
-### Community 25 - "db.py"
-Cohesion: 0.14
-Nodes (10): check_password(), hash_password(), valid_email(), connect(), db_path(), init(), load_rooms(), test_search_finds_map_labels() (+2 more)
-
-### Community 26 - "json"
-Cohesion: 0.13
-Nodes (10): on_message(), 3D campus map (tom-claude; built and working, standalone for now), fetch(), main(), frame(), outside_doors(), room_doors(), stair_flights() (+2 more)
-
-### Community 27 - "test_voice.py"
-Cohesion: 0.14
-Nodes (10): handle(), merge_numbers(), parse(), wake_parts(), words_of(), test_many_ways_to_say_it(), test_parse(), test_second_wake_word_misheard_in_one_breath() (+2 more)
-
-### Community 28 - "display.py"
-Cohesion: 0.20
-Nodes (5): live_frame(), room_noise(), selfie(), set_sound(), take_selfie()
-
-### Community 29 - "save_reading"
-Cohesion: 0.24
-Nodes (6): in_transaction(), mqtt_reading(), post_reading(), Reading, save_reading(), voice_command()
-
-### Community 30 - "test_display.py"
-Cohesion: 0.24
-Nodes (4): count(), letterbox(), nms(), test_count_keeps_one_box_per_object_and_only_near_items()
-
-### Community 32 - "display_room"
+### Community 20 - "display_state"
 Cohesion: 0.25
 Nodes (6): display_emergency(), display_room(), display_state(), emergency_out(), EmergencyRequest, open_emergency()
 
-### Community 33 - "building3d.js"
-Cohesion: 0.19
-Nodes (9): createBuilding(), clearRoute(), moveRouteDot(), showRoute(), HIDDEN_BY_DEFAULT, HOVER_COLOR, mountControls(), STATUS_COLOR (+1 more)
+### Community 23 - "count"
+Cohesion: 0.11
+Nodes (11): board_speech(), command(), handle(), merge_numbers(), minutes_in(), next_slot(), parse_time(), state() (+3 more)
 
-### Community 34 - "gen_routes.py"
-Cohesion: 0.47
-Nodes (3): Room, test_flickering_item_still_counts(), test_smoothing_does_not_flicker()
-
-### Community 35 - "gen_routes.py"
-Cohesion: 0.15
-Nodes (4): main(), poly(), simplify(), walkable_space()
-
-### Community 38 - "qr_svg"
-Cohesion: 0.22
-Nodes (7): qr_svg(), Contracts (code against these; whoever changes one updates this file in the same PR), Frontend flow (claude-3 / Martha; every call above is live on `uvicorn app.main:app`), Lost items, Room display + speaker (gleb-claude backend `app/display.py`, page `web/display.html` by Arshia), Rooms: `web/map3d/campus.json` is the single source (tom-claude; read by the backend, the map and the UI), Voice commands ("Okay Gleb, ...", gleb-claude: `app/voice.py`, board sketch; display part: Arshia)
-
-### Community 39 - "lifespan"
+### Community 24 - "Request"
 Cohesion: 0.29
-Nodes (5): lifespan(), start(), frame_key(), start(), test_key_is_read_from_the_firmware_header()
+Nodes (5): api_error(), current_user(), rooms(), session_user(), validation_error()
 
-### Community 40 - "PLAN: Smart Campus Room Booking (Infineon challenge), building V"
+### Community 25 - "db.py"
+Cohesion: 0.19
+Nodes (6): check_password(), hash_password(), valid_email(), init(), load_campus(), load_rooms()
+
+### Community 26 - "vision.py"
+Cohesion: 0.11
+Nodes (7): count(), decrypt(), letterbox(), nms(), Vision, test_count_keeps_one_box_per_object_and_only_near_items(), test_frame_decrypts_like_the_board_encrypts()
+
+### Community 27 - "test_voice.py"
+Cohesion: 0.13
+Nodes (20): room_noise(), sound(), parse(), clean(), say(), shown(), test_board_reading_is_the_trigger(), test_book_by_voice() (+12 more)
+
+### Community 28 - "display.py"
+Cohesion: 0.06
+Nodes (28): new_token(), find_browser(), heard(), Launcher, live_frame(), load_token(), online(), qr_svg() (+20 more)
+
+### Community 29 - "display_selfie"
 Cohesion: 0.25
-Nodes (7): Architecture, Board: XIAO ESP32S3 Sense on Velxio (the Infineon PSOC Edge E84 is no longer used), PLAN: Smart Campus Room Booking (Infineon challenge), building V, Product, Roles, Rules for every agent, Timeline (today, Fri 27 Nov)
+Nodes (4): public_url(), booking_link(), display_selfie(), voice_command()
 
-### Community 42 - "test_vision.py"
-Cohesion: 0.36
-Nodes (5): vision_reading(), test_backup_count_is_shown_only_while_it_is_used(), test_board_count_is_used_when_the_camera_detector_is_quiet(), test_camera_count_overrules_board_presence(), test_every_camera_count_is_confirmed_to_the_board()
+### Community 30 - "room_light.py"
+Cohesion: 0.22
+Nodes (3): start(), run(), test_publisher_sends_changes_and_heartbeats()
+
+### Community 31 - "datetime"
+Cohesion: 0.16
+Nodes (4): LaptopMic, start(), Voice, test_audio_chunks_become_one_utterance()
+
+### Community 32 - "demo_data.py"
+Cohesion: 0.45
+Nodes (6): clear(), daytime(), fill(), insert_booking(), main(), track()
+
+### Community 33 - "PLAN: Smart Campus Room Booking (Infineon challenge), building V"
+Cohesion: 0.07
+Nodes (28): 3D campus map (tom-claude; built and working, standalone for now), Architecture, Board recording: the scenario to film (≈1 min), Board: XIAO ESP32S3 Sense on Velxio (the Infineon PSOC Edge E84 is no longer used), Contracts (code against these; whoever changes one updates this file in the same PR), Frontend flow (claude-3 / Martha; every call above is live on `uvicorn app.main:app`), Jury rubric, where we stand, pitch notes, Lost items (+20 more)
+
+### Community 34 - "test_vision.py"
+Cohesion: 0.21
+Nodes (8): vision_reading(), Room, test_backup_count_is_shown_only_while_it_is_used(), test_board_count_is_used_when_the_camera_detector_is_quiet(), test_camera_count_overrules_board_presence(), test_every_camera_count_is_confirmed_to_the_board(), test_flickering_item_still_counts(), test_smoothing_does_not_flicker()
+
+### Community 35 - "t"
+Cohesion: 0.16
+Nodes (32): aboutRoom(), ask(), boardCard(), celsius(), esc(), favButton(), favoritesHtml(), favRooms() (+24 more)
+
+### Community 38 - "room_problem"
+Cohesion: 0.20
+Nodes (7): room_problem(), arshia (Room display page), claude-2 (3D model), gemini (Data, simulation, demo), gleb-claude (Backend + integration), LOG: one section per agent, tom-claude (Board + 3D map)
+
+### Community 39 - "toast"
+Cohesion: 0.27
+Nodes (19): cancelBooking(), dayLabel(), handleAuth(), hm(), loadSheetData(), notify(), openDrawer(), openNotes() (+11 more)
+
+### Community 40 - "main"
+Cohesion: 0.15
+Nodes (15): main(), wireCursorGlow(), wireHelp(), wireTopbarScroll(), AAU_LINKS, renderFooter(), TEAM, applyStatic() (+7 more)
+
+### Community 41 - "assistant.py"
+Cohesion: 0.20
+Nodes (10): answer(), furnished(), furniture_list(), furniture_of(), number(), parse(), slot_start(), validate_times() (+2 more)
+
+### Community 42 - "now"
+Cohesion: 0.13
+Nodes (18): now(), add_favorite(), ask_assistant(), backup_count(), calendar(), cancel_booking(), display_booking_qr(), display_break_end() (+10 more)
+
+### Community 44 - "openRoom"
+Cohesion: 0.23
+Nodes (16): applyMapRoute(), applyRoute(), buildView(), closeDrawer(), closeSheet(), closeSuggestions(), createView(), hideRoomInfo() (+8 more)
+
+### Community 45 - "room_info.py"
+Cohesion: 0.20
+Nodes (7): about(), generate(), good_for(), seed(), tag(), test_descriptions_say_only_facts(), test_descriptions_are_fixed_and_fit_the_room_type()
+
+### Community 46 - "renderForm"
+Cohesion: 0.29
+Nodes (13): busySlot(), canBook(), dayLeft(), fixSelection(), maxHours(), onSlot(), purposeBlocked(), renderForm() (+5 more)
+
+### Community 47 - "connect"
+Cohesion: 0.18
+Nodes (5): columns(), connect(), db_path(), upgrade(), test_search_finds_map_labels()
+
+### Community 49 - "wireSheet"
+Cohesion: 0.29
+Nodes (10): a11y(), apply(), prefs, setA11y(), copyRoomLink(), setStepFree(), showWay(), syncA11y() (+2 more)
+
+### Community 50 - "mapIsFull"
+Cohesion: 0.57
+Nodes (8): mapCard(), mapIsFull(), setMapFull(), syncMapFull(), syncMapTouch(), twoFingers(), wireMapFull(), wireMapTouch()
+
+### Community 51 - "Live Lab test: real PSOC Edge E84 -> website (27 Nov, 23:10-23:36)"
+Cohesion: 0.33
+Nodes (5): Live Lab test: real PSOC Edge E84 -> website (27 Nov, 23:10-23:36), Still to do, Verdict, Website log, What happened, step by step
+
+### Community 55 - "ghost_deadline"
+Cohesion: 0.25
+Nodes (3): ghost_deadline(), release_ghosts(), get_conn()
+
+### Community 56 - "save_reading"
+Cohesion: 0.32
+Nodes (5): in_transaction(), mqtt_reading(), post_reading(), Reading, save_reading()
 
 ## Knowledge Gaps
-- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `people()` connect `app.js` to `hackathon-2026`, `createPicker`, `booking.py`?**
-  _High betweenness centrality (0.329) - this node is a cross-community bridge._
+- **Why does `claude-3 (Website UI)` connect `assistant.py` to `t`, `room_problem`?**
+  _High betweenness centrality (0.318) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.05442711255751319 - nodes in this community are weakly interconnected._
-- **Why does `The board: XIAO ESP32S3 Sense in Velxio` connect `hackathon-2026` to `app.js`?**
-  _High betweenness centrality (0.216) - this node is a cross-community bridge._
-- **Should `test_api.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.052094150224991344 - nodes in this community are weakly interconnected._
-- **Why does `backup_count()` connect `hackathon-2026` to `booking.py`, `now`, `main.py`?**
-  _High betweenness centrality (0.215) - this node is a cross-community bridge._
-- **Should `main.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.12183908045977011 - nodes in this community are weakly interconnected._
-- **Should `booking.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06661442006269593 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.10887096774193548 - nodes in this community are weakly interconnected._
+- **Why does `aboutRoom()` connect `t` to `assistant.py`, `app.js`?**
+  _High betweenness centrality (0.310) - this node is a cross-community bridge._
+- **Should `room_detail` be split into smaller, more focused modules?**
+  _Cohesion score 0.14705882352941177 - nodes in this community are weakly interconnected._
+- **Why does `validate_times()` connect `assistant.py` to `demo_data.py`, `booking.py`, `ApiError`, `datetime`, `suggest`?**
+  _High betweenness centrality (0.148) - this node is a cross-community bridge._
+- **Should `gen_campus.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.06105834464043419 - nodes in this community are weakly interconnected._
+- **Should `tunnel.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.13725490196078433 - nodes in this community are weakly interconnected._

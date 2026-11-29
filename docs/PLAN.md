@@ -37,7 +37,8 @@ N, Z, L and S), and books it.
   ("quiet room for 3 tomorrow at 14:00 for 2 hours", "Besprechung jetzt zu viert, nur wir") is read for day, time,
   length, people, purpose, private/shared and building, rule-based (no AI service, works offline). It answers with
   what it understood and the 3 best rooms (right-sized, quiet first for quiet study); "Book this" opens the room
-  with everything filled in.
+  with everything filled in. For a later time it shows the noise expected then (`noise_then`, `now: false`), not the
+  noise right now.
 - **Smart alerts** (in the website, while it is open): your quiet-study room got loud (board microphone), your
   running booking is about to be released as a ghost, or something was left behind in a room you just used.
 - **Board room on the map:** a board badge (LIVE / OFFLINE) and, in the room panel, a live card with the people
@@ -62,6 +63,7 @@ XIAO ESP32S3 Sense (Velxio simulator or real board), room Z.1.04
   camera (your webcam in Velxio) -> person model ON the board (TensorFlow Lite Micro) -> presence
   camera -> empty-room snapshot diff -> left items        PDM mic -> noise_db
   -> MQTT publish  aau-hack26/rooms/Z.1.04/readings  (public broker broker.hivemq.com:1883, JSON)
+  <- MQTT subscribe aau-hack26/rooms/Z.1.04/light  (backend -> board: one word, retained; drives the RGB door LED)
        -> backend subscribes (app/mqtt_feed.py) -> same storage as POST /api/readings
 web/ (UI + map3d/, Three.js from CDN) <-- JSON --> FastAPI + SQLite (app/)
                                                    (simulates every other room; rooms from web/map3d/campus.json)
@@ -120,8 +122,8 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 | GET | `/api/search?q=&limit=8` | search-as-you-type: `[{id, name, floor, status, seats_free}]`, best match first; `[]` for an empty `q` |
 | POST | `/api/register` | `{email, password, name?}` returns 201 `{email, name}` and logs in. 400 if the email isn't `@edu.aau.at` or the password is under 4 characters, 409 if the account exists |
 | POST | `/api/login` | `{email, password}` sets a session cookie. `POST /api/logout`, `GET /api/me` returns `{email, name}` or 401 |
-| GET | `/api/rooms?q=` | `[{id, floor, capacity, name, status, noise_db, noise_class, people, seats_free, live, sensor, ghost_release_at, bookings_now:[{id, mode, purpose, seats, end, shareable}]}]`; poll it every few seconds to colour the 3D model. `q` filters like `/api/search` |
-| GET | `/api/rooms/{id}` | the room above plus `bookings_today:[booking]` |
+| GET | `/api/rooms?q=` | `[{id, floor, capacity, name, status, noise_db, noise_class, temp_c, people, seats_free, live, sensor, ghost_release_at, bookings_now:[{id, mode, purpose, seats, end, shareable}]}]`; poll it every few seconds to colour the 3D model. `q` filters like `/api/search`. `temp_c`: the board room's thermometer (null without one), simulated for every other room |
+| GET | `/api/rooms/{id}` | the room above plus `bookings_today:[booking]`, `about:{description:{en,de}, features:[{key,icon,en,de}]}` (what the room is good for in a few words, and tags from the campus plan and the room type; `key` "walk" = minutes from the entrance, `app/room_info.py`, table `room_info`; rows with `generated = 1` are rebuilt on every start) and `light` (board room only: the door-light word, see README "Door light"; null elsewhere) |
 | GET | `/api/rooms/{id}/availability?date=YYYY-MM-DD` | `{room_id, date, open, close, slots:[{start:"HH:MM", end, status, seats_free, shareable, noise}]}`; slot `status` is `free`, `partial`, `full`, `closed` or `past` |
 | GET | `/api/calendar?date=YYYY-MM-DD` | **The picker's calendar, one call for all rooms:** `{date, open, close, rooms: {room_id: {free_hours, slots:[same as availability]}}}`. `free_hours` = bookable hours left that day |
 | POST | `/api/rooms/{id}/rating` | `{stars: 1-5}` → `{room_id, rating, votes, my_rating}`. Only after the user had an active booking there that has started (403 otherwise); rating again replaces the old vote |
@@ -130,8 +132,8 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 | POST | `/api/bookings` | `{room_id, start:"YYYY-MM-DDTHH:MM", hours, mode:"full"|"partial", seats, purpose, custom_purpose}` returns 201 with the booking, or `409 {error, suggestions:[room_id,...]}` |
 | GET | `/api/bookings/mine` | the user's bookings, newest first |
 | DELETE | `/api/bookings/{id}` | cancels one of the user's bookings |
-| GET | `/api/suggest?hours=&mode=&seats=&purpose=&start=` | room objects ranked by fit, the quietest first for quiet study |
-| POST | `/api/readings` | `{room_id, noise_db?, people?, presence?}` from the board (or a model); `presence` true/false counts as 1/0 people; header `X-Token` if `READINGS_TOKEN` is set |
+| GET | `/api/suggest?hours=&mode=&seats=&purpose=&start=` | room objects ranked by fit, the quietest first for quiet study, each with `noise_then` (quiet/moderate/loud expected at that time: from the bookings then, plus the live noise for a booking that starts now) and `sharers` (seats others booked then) |
+| POST | `/api/readings` | `{room_id, noise_db?, people?, presence?, temp_c?}` from the board (or a model); `presence` true/false counts as 1/0 people; header `X-Token` if `READINGS_TOKEN` is set |
 
 - Every room object also has `label` (map name such as `HS 1`, or null; search accepts it), `rating` (average,
   null without votes) and `votes`. `GET /api/rooms` and `/api/rooms/{id}` carry `favorite` (this account liked it; false when logged out); `GET /api/rooms/{id}` adds `my_rating`, `can_rate` and `likes` (how many accounts liked it); bookings carry
@@ -159,8 +161,9 @@ can't take it). Times are campus time (Europe/Vienna) without a zone: `"2026-11-
 - **Booking rules:**
   - Full needs no overlapping booking.
   - Partial needs no overlapping full booking, and booked seats plus estimated people must fit within capacity.
-  - Quiet and loud purposes can't share a room, and the room's current noise must fit the purpose. Otherwise the
-    API returns 409 with 3 suggestions.
+  - Quiet study shares a room only with quiet study (not with group work or meetings, which talk, and not with
+    loud purposes), and the room's current noise must fit the purpose. Otherwise the API returns 409 with 3
+    suggestions.
   - Events must be full bookings.
   - A student can't hold two bookings at the same time, and their active bookings on one day total at most 4 h.
 
@@ -193,7 +196,8 @@ scrolls sideways like a list (finger, mouse drag, wheel, the arrows or the arrow
 wraps around or jumps). First the room card (300 px wide: Free / Not booked / Booked / On break, people, booked
 until, minutes to the next break reminder). "Booked" means a booking is running now (private or shared); "Not booked"
 means people are in the room but nobody booked it (the backend's `partial` covers both, so the display decides by
-`bookings_now`, never shows "Shared"). Then Book (only while the room isn't booked), Break, Sounds and Selfie (236x338 px each, about 28x40 mm
+`bookings_now`, never shows "Shared"). Then Book (only while the room isn't booked), Break, Sounds, Selfie and
+Exam mode (236x338 px each, about 28x40 mm
 on the 4.3" panel; the third one peeks in at the edge so it's clear the row scrolls). Sounds only works while the room
 is booked: otherwise the card is greyed out ("Only while the room is booked", "Book first"), and a playing sound
 stops and its screen closes when the booking ends. Browsers keep audio paused until the page is touched: any touch
@@ -210,8 +214,13 @@ Selfie: the **board camera** (in Velxio the laptop webcam is that camera, and a 
 preview from `GET /api/display/{room}/camera` (newest board frame, display token, 409 when not live), the photo is the
 same frame; the same camera keeps counting people. `?webcam=1` uses the display device's own webcam instead. Sounds are synthesised
 in the page (Web Audio), no files; the café is murmuring voices, cups and spoons and the coffee machine.
+- **Exam mode:** pick 15-300 minutes, then the time left fills the screen (H:MM:SS, a progress bar, "ends at 16:30";
+  amber in the last 10 minutes, red "Time is up. Please put your pens down." at the end). Kept in the display only
+  (`localStorage`, survives a reload); ending it needs a 1.5 s press. No break reminder during an exam; the fire alarm and SOS still work.
 
 Shown without a button:
+- **Voice commands** ("Okay Gleb, ...", recognised by the backend from the board's microphone, see below): "Listening…"
+  at the top while someone talks, then the answer on a card, said out loud; a selfie shows its QR code.
 - **Break reminder** ("Time for a break": stand up, stretch, drink some water) every 45 minutes while people study in
   the room (people seen or a booking running, not during a break): full screen for 60 s, tap anywhere to close early.
   `?water=<minutes>` changes the interval.
@@ -315,6 +324,11 @@ The backend already serves it at **http://localhost:8000/map3d/**. It isn't wire
   is on both floors; a floor change costs 8 m extra. Start: the main entrance, or the nearest outside door if the
   walk is over 150 m. End: the room's door (`room_doors`, from door swings), else the wall it shares with a corridor.
   Map: `showRoute(route, {startLabel})`, `clearRoute()`.
+- **Step-free routes** (`campus.json` `step_free_routes`, same shape): the same walk without stairs; floors connect
+  only where the plan has a lift on both (type 33, plus `EXTRA_LIFTS`: Nexus's unlabelled ground-floor stop O.0.D);
+  a ride costs 20 m in the search, `length` is walking metres. Every bookable room has one; V's floor 0 has none (no
+  lift in the plan). `accessible_wc`: `{building: [floors with an accessible toilet]}` from the plan's
+  "WC Behinderte(n)" rooms. The website's step-free switch (room panel, profile menu) picks these routes.
 
 ```js
 import { createBuilding } from "./building3d.js";      // path relative to web/map3d/
@@ -329,6 +343,109 @@ b.onRoomClick(cb);       // cb(roomId)
 b.onRoomHover(cb);       // cb(roomId | null, pointerEvent)
 b.buildings(); b.rooms();
 ```
+
+## Jury rubric, where we stand, pitch notes
+
+The jury's rubric is in this folder: `docs/Evaluation_Rubric_Smart_Campus_Room_Assistant.pdf` (Infineon challenge 01,
+"Smart Campus Room Assistant"). Deliverables: **Sun 29 Nov, 10:00 CET**: a 5-minute presentation, a board recording
+and access to this repository.
+
+### The rubric in short
+
+Three judges score six parts, 0 (not shown) to 5 (outstanding), so 30 points at most; the final score is the average of
+the three judges. **On a tie, the higher "quality of the interaction" score wins.** XIAO ESP32-S3 Sense teams in Velxio
+are scored on the same scale as the PSOC Edge E84 teams. Simulated signals, cloud services and LLM APIs are allowed,
+but **the presentation must say what is simulated and what runs on external services. They score what we
+demonstrate.**
+
+| # | Part | 1 basic | 3 solid | 5 outstanding |
+|---|---|---|---|---|
+| 01 | Problem: a real problem with shared rooms, who has it, why it matters | vague or assumed | clear, familiar framing | specific users and a well-argued need |
+| 02 | Idea: how original the solution is | close to the brief's examples | familiar idea with its own twist | an approach they did not expect |
+| 03 | Ease of use: a room user gets what they need without instructions | needs explanation | clear on the main path | intuitive, quick, clear feedback, handles mistakes |
+| 04 | Working scenario: one practical scenario from start to finish | slides or mock-up | works, with gaps or manual steps | runs end to end on the board |
+| 05 | Capabilities: board capabilities chosen with purpose | board mainly shows output | two or three used with purpose | several working together, each with a clear role |
+| 06 | On-board logic: how much the board senses, decides and responds by itself | logic on the laptop or cloud | part of the logic on the board | board senses and decides, on-device AI where it helps |
+
+### Where we stand (review of 28 Nov)
+
+| # | Part | Before | Now | Why |
+|---|---|---|---|---|
+| 01 | Problem | 3 | 3-4 | Ghost bookings and "is there a quiet free room?" are real. Gets to 4+ only if the pitch names the users and gives numbers (see the pitch below). |
+| 02 | Idea | 4 | 4 | The real AAU campus in 3D, walking routes, left-item detection, voice ("Okay Gleb"), fire-alarm alert for deaf students, the door light. |
+| 03 | Ease of use | 4 | 4-5 | Bilingual, search as you type, suggestions when a slot is taken, a room's state visible from the corridor (door light) and what the room is like (description and features) without opening anything. Accessibility (29 Nov): step-free routes by lift, a dyslexia-friendly font, step-free and accessible-toilet tags per room. |
+| 04 | Working scenario | 4 | 4-5 | Book, sit in, leave, the room turns ghost and is released, and the LED on the board follows every step. Must be shown in the board recording. |
+| 05 | Capabilities | 3 | 4 | Camera (people, left items), microphone (noise, voice trigger), Wi-Fi/MQTT, RGB LED (room state), temperature sensor (room temperature), each with its own job. The display and speaker are a laptop window standing in for them: say so. |
+| 06 | On-board logic | 1-2 | 2-3 | The heavy recognition (YOLO, speech) runs on the laptop. **The jury told us this is OK** ("the board is kinda stupid": calculate on the laptop and send results to the board), so we won't be punished hard, but don't claim the board decides. Without the frame key, the board runs its own person model (TFLite Micro). Mention that. |
+
+**Prediction: about 22-24 of 30** (before the door light: about 19-21). All six parts score above 0. The weakest are
+06 (by design, agreed with the jury) and 01 (fixable in the pitch).
+
+### What is simulated, what runs where (say this in the presentation)
+
+- **Board:** XIAO ESP32S3 Sense **simulated in Velxio**. The camera is the laptop's webcam and the mic the laptop's
+  microphone, fed through Velxio. The same sketch runs on a real board.
+- **On the board:** camera capture, JPEG encoding, AES-128 encryption of every frame, microphone level (dB) and the
+  speech trigger, MQTT, the door LED and the room temperature (NTC sensor, converted to °C on the board). In fallback
+  (no key): its own 96x96 person model on the board.
+- **On the laptop:** people count and left items (YOLO11s), speech-to-text (Whisper/Vosk), bookings and ghost release,
+  the door-light state, the room display window (the XIAO has no screen or speaker).
+- **External services:** the public MQTT broker (broker.hivemq.com) and a Cloudflare tunnel for the public website.
+  No LLM API.
+- **Simulated data:** every room except Z.1.04 (noise, temperature, walk-ins, other students' bookings). Room
+  descriptions are facts from the campus plan plus the usual equipment per room type (`app/room_info.py`); the
+  assistant's furniture (sofa, big table) is demo data. The Bluetooth radio isn't used: Velxio only shows that BLE
+  starts (no scanning or connecting), so nothing could receive it.
+
+### Board recording: the scenario to film (≈1 min)
+
+1. Z.1.04 free: the board's LED is **green**, the website says Free.
+2. Book Z.1.04 for "now" on the phone: the LED turns **red** (private) or **yellow** (shared) within a second.
+3. Walk out of the camera: after the grace time the LED **blinks violet** (ghost) and the website shows "released at
+   HH:MM". Come back: it turns red again. Stay away: it's released and turns **green**.
+4. Leave a bottle or bag in view: "something left behind" on the website.
+5. On the display: "take a break" turns the LED **blue**. SOS: **red flashing**.
+
+Start the backend with short timers for this (`GHOST_GRACE_SECONDS=5`, `GHOST_RELEASE_SECONDS=15`). Run only **one**
+backend while the board runs (each backend publishes the light to the same topic).
+
+### The pitch: why AAU should buy these boards
+
+**Who has the problem.** Students who need a room for group work or quiet study, especially at exam time, when the
+booking system says "full" while half the booked rooms stand empty (ghost bookings). And the facility team, who
+can't see which rooms are actually used.
+
+**Why it matters (to check before the pitch: AAU's own numbers if we can get them; otherwise say these are
+assumptions).** If even 1 in 5 bookings is a no-show, a campus with ~50 bookable rooms loses hundreds of room-hours a
+week that students could have used. That's space the university pays for (heating, cleaning, lighting) and nobody
+uses.
+
+**Why a board in every room is worth buying:**
+1. **Cheap:** a XIAO ESP32S3 Sense is a ~15 USD board, plus an LED and a case. That's per room, once, far less
+   than commercial room-booking panels or occupancy sensors.
+2. **It gives rooms back:** ghost bookings are released automatically, and the door light tells people passing by
+   that a room is free.
+3. **It saves energy:** the same occupancy signal can switch lights, heating and ventilation off in empty rooms.
+4. **Privacy by design:** the board encrypts every frame before it leaves the room; the laptop reads it in memory,
+   counts and throws it away (nothing is written to disk), and the booking system only ever sees counts and noise
+   levels. On a real board (10-20x faster than Velxio) the person model can run on the board itself, so images
+   wouldn't have to leave the room at all.
+5. **It helps people:** lost-and-found ("you left your bag in Z.1.04"), a quiet-room guarantee (noise sensor, and
+   quiet study only shares with quiet study), a fire-alarm alert for deaf students, SOS.
+6. **It's accessible:** wheelchair users get a step-free route by lift to every bookable room, and each room says if
+   it has step-free access and an accessible toilet on its floor; voice commands ("Okay Gleb") work the room display
+   for people who can't reach or touch it; a dyslexia-friendly font for the whole site.
+7. **It scales:** one MQTT topic per room, the same firmware everywhere, Wi-Fi only (eduroam on a real board).
+
+### To do before 10:00
+
+- [ ] Velxio (TODAREISTODO): add a NeoPixel, wire DIN to **D1**, VDD to 3V3 and VSS to GND. Paste the new
+      `firmware/xiao_sense/sketch.ino`, Run, and check the serial monitor shows `light: free` (or similar).
+- [ ] Velxio: add an NTC Temperature Sensor, wire VCC to **3V3**, GND to GND and OUT to **D0**; move its slider and
+      check the serial monitor's readings show `"temp_c":...`.
+- [ ] Film the scenario above with the LED in view.
+- [ ] Pitch slides: problem with users and numbers, demo, the "what runs where" list, why AAU should buy it.
+- [ ] One rehearsal under 5 minutes.
 
 ## Timeline (today, Fri 27 Nov)
 - **By 18:30:** gleb-claude merges the backend with seed data. gemini merges `building_v.json`. claude-2 and
