@@ -218,6 +218,16 @@ fire-alarm detector tested with generated alarm beeps (noise and a single beep d
   Then: an Aa button next to EN | DE and on the room display (next to the ear icon); room descriptions are a few
   words plus tags.
   **-> Velxio: add an NTC Temperature Sensor (VCC 3V3, GND, OUT to D0) and paste the new sketch.**
+- **-> gleb-claude: please merge `origin/arshia/accessibility` into the final version.** It is the latest `main`
+  plus the door-light branch (`arshia/door-light-room-info`, never merged before) plus the accessibility work above,
+  so merging it brings both. 169 tests pass; the site was checked in headless Firefox on desktop and phones
+  (360/390/430 px, EN/DE, both fonts). Things to know when merging:
+  - `campus.json` gained `step_free_routes` and `accessible_wc` (rebuilt with `gen_routes.py`; `routes` unchanged).
+  - `room_info` rows are rebuilt on start (column `generated`); the `readings` table gains `temp_c`, `temp_at`
+    (rebuilt automatically, it's a cache).
+  - Quiet study now shares a room only with quiet study (`room_problem`); two tests in `test_api.py` changed for it.
+  - `firmware/xiao_sense/sketch.ino`: the thermometer is one small block (`TEMP_PIN` D0, `roomTempC()`, `temp_c` in
+    the reading JSON). If the LED/button work changed the sketch too, keep both; buttons must not use D0 or D1.
 
 ---
 
