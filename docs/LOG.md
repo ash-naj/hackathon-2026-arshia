@@ -31,6 +31,9 @@ Presence, noise, ghost release and left items tested end to end with a webcam. T
   writes queued in-process (`db.WRITE_LOCK`): no more "database is locked" with many devices at once.
 - 28 Nov: "Show the way": walking routes on the 3D map from the main entrance (or the nearest door) to every
   bookable room and lecture hall, with stairs found in the plan's drawings (`tools/campus3d/gen_routes.py`).
+- 29 Nov: backup count on the board: the backend confirms every count over MQTT (`rooms/<room>/count`); after 8 s
+  without one the board counts by itself (person model + empty-room difference count). Tested in Velxio: switch to
+  the board and back, ~1.7 s per loop while it counts; the count code also checked on synthetic frames (10/10).
 
 **Next:** physical-board test.
 

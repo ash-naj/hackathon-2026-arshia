@@ -4,6 +4,8 @@ and the backend subscribes, so the laptop never has to be reachable from the int
 Topic: aau-hack26/rooms/<room_id>/readings   Payload: the same JSON as POST /api/readings.
 Topic: aau-hack26/rooms/<room_id>/frame      Payload: an encrypted camera JPEG (app/vision.py).
 Topic: aau-hack26/rooms/<room_id>/audio      Payload: encrypted speech from the microphone (app/voice.py).
+Topic: aau-hack26/rooms/<room_id>/count      Sent by the backend: {"people": n} for every frame it counted. The board
+counts by itself while these stop (firmware/xiao_sense/sketch.ino).
 Settings: MQTT_HOST (default broker.hivemq.com), MQTT_PORT (1883), MQTT_TOPIC (aau-hack26/rooms/+/readings),
 MQTT_FRAME_TOPIC (aau-hack26/rooms/+/frame), MQTT_AUDIO_TOPIC (aau-hack26/rooms/+/audio);
 MQTT_FEED=0 turns it off (tests). The broker is public, so anyone can publish there: fine for a demo, use a private
@@ -18,6 +20,18 @@ from collections.abc import Callable
 import paho.mqtt.client as mqtt
 
 log = logging.getLogger(__name__)
+COUNT_TOPIC = os.environ.get("MQTT_COUNT_TOPIC", "aau-hack26/rooms/{room}/count")
+_client: mqtt.Client | None = None   # set by start(); used by publish_count
+
+
+def publish_count(room_id: str, people: int) -> None:
+    """Tells the board that its frame was counted. Never raises: a lost answer only makes the board count itself."""
+    if _client is None:
+        return
+    try:
+        _client.publish(COUNT_TOPIC.format(room=room_id), json.dumps({"people": people}), qos=0, retain=False)
+    except Exception:
+        log.exception("count for %s not sent", room_id)
 
 
 def start(handle: Callable[[dict], None], frame: Callable[[str, bytes], None] | None = None,
@@ -57,4 +71,6 @@ def start(handle: Callable[[dict], None], frame: Callable[[str, bytes], None] | 
     client.on_message = on_message
     client.connect_async(host, port, keepalive=30)
     client.loop_start()   # background thread, reconnects on its own
+    global _client
+    _client = client
     return client

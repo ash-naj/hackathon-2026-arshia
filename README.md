@@ -114,6 +114,18 @@ heavy recognition runs on the laptop, so results reach the website in about **1 
   because the broker is public. The key is `firmware/xiao_sense/frame_key.h`, made once with
   `python tools/make_frame_key.py`; the same file must be in the Velxio project, and the backend reads it too (or
   `FRAME_KEY`). Without the key file the board falls back to Arshia's 96x96 person model on the board (yes/no only).
+- **Backup count on the board:** the backend answers every frame it counted on `aau-hack26/rooms/Z.1.04/count`.
+  When those answers stop for 8 s (backend down, no key, detector broken), the board counts by itself until they come
+  back (serial monitor: `COUNT: no count from the backend for 8 s, the board counts by itself` / `COUNT: the backend
+  counts (YOLO)`): Arshia's 96x96 person model says whether someone is there (`presence`, ~1 s per frame in Velxio, so
+  a loop takes ~1.7 s instead of ~0.45 s), and while someone is there and the empty room has been seen, a very simple
+  count compares an 80x60 grey picture with the empty room (brightness change taken out) and counts the person-sized
+  changed areas (`people`, at least 1; extra ~24 KB of PSRAM, a few ms). It is an emergency backup only: the readings
+  carry `"backup":true`, and while the backend uses them the room's live card says "Backup count: the server's camera
+  count is down, so the board is counting by itself (less accurate)" (`backup_count` in `GET /api/rooms/{id}`); with
+  presence only the count shows as "1+". Firmware with the model always built in: 1.33 MB of the 3 MB app space. The backend uses the board's count only while its own is more than 5 s old. Limits: the
+  small model looks at the centre square of the picture and misses people in dim light or at the edges; people
+  sitting close together count as one. The noise level is always measured on the board, so it needs no backup.
 - **Detection on the laptop:** `app/vision.py` runs **YOLO11s** (Ultralytics, COCO classes, exported to
   `models/yolo11s_640.onnx`; on Windows onnxruntime-directml runs it on the graphics card, ~40 ms per frame, else the
   CPU, ~300 ms) on the newest frame only, so nothing queues

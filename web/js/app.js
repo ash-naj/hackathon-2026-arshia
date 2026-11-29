@@ -786,6 +786,7 @@ function boardCard(r) {
         <div class="noise-meter"><i style="left:${pct.toFixed(1)}%"></i></div></div>
     </div>
     ${line ? `<div class="muted small">${t("board_minute")}</div><svg class="noise-line" viewBox="0 0 120 30" preserveAspectRatio="none"><polyline points="${line}"/></svg>` : ""}
+    ${r.backup_count ? `<p class="small board-backup">${ic("info")} ${esc(t("board_backup"))}</p>` : ""}
     <p class="muted small board-hw">${t("board_hw")}</p>
   </div>`;
 }

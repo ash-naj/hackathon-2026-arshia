@@ -1142,3 +1142,7 @@ body.scrolled .menu-quick { display: grid; }
 .ask-pick { margin: 8px 0 4px; padding: 8px 10px; border-radius: var(--radius-sm); font-weight: 600;
   background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
 .ask-has { color: var(--accent); font-weight: 600; }
+
+/* the board is counting by itself (emergency backup) */
+.board-backup { margin: 6px 0 0; padding: 6px 8px; border-radius: var(--radius-sm); color: var(--text);
+  background: color-mix(in srgb, var(--shared) 14%, transparent); }

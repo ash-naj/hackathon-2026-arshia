@@ -4,10 +4,14 @@
 // With frame_key.h in the project (tools/make_frame_key.py), every JPEG frame (~5-10 KB) goes
 // encrypted (AES-128-CTR) over MQTT to aau-hack26/rooms/<room>/frame, a few per second. The backend
 // (app/vision.py) runs YOLO11n on it: people count and left items, on the website about a second later.
-// Without frame_key.h the board decides presence itself with Arshia's 96x96 person model (person_model.h),
-// yes/no only, ~1 s per frame in Velxio.
+// The backend answers every frame it counted on aau-hack26/rooms/<room>/count. When those answers stop for 8 s
+// (backend down, no key, detector broken) or there is no frame_key.h at all, the board counts by itself (backup):
+// Arshia's 96x96 person model (person_model.h) says whether someone is there (~1 s per frame in Velxio), and a
+// very simple count compares an 80x60 grey picture with the empty room and counts the big changed areas.
+// The noise level is always measured here on the board; the backend only stores it.
 // Noise: PDM microphone level (approximate: silence ~30 dB, full scale ~90 dB), every loop, as JSON on
-// aau-hack26/rooms/<room>/readings: {"room_id":"Z.1.04","noise_db":47.0} (+ "presence","person_score" in fallback).
+// aau-hack26/rooms/<room>/readings: {"room_id":"Z.1.04","noise_db":47.0} (+ "backup":true, "presence",
+// "person_score","people" while the board counts by itself).
 // Voice commands ("Okay Gleb, play rain"): the microphone is read all the time in its own task; when it gets clearly
 // louder than the room's background, that speech (from 0.5 s before, until 0.8 s of quiet, at most 8 s) goes
 // encrypted like the frames to aau-hack26/rooms/<room>/audio, 16 kHz 16-bit, in 0.5 s pieces. The backend
@@ -43,8 +47,9 @@ const char* ROOM_ID = "Z.1.04";
 const char* MQTT_HOST = "broker.hivemq.com";   // public broker: frames are encrypted, readings are not secret
 const int MQTT_PORT = 1883;
 const uint32_t FRAME_EVERY_MS = 250;         // at most ~4 frames per second
-const float ARRIVAL_SCORE = 0.70;            // fallback model: one frame this sure = present
+const float ARRIVAL_SCORE = 0.70;            // backup model: one frame this sure = present
 const float VOTE_SCORE = 0.60;               // ... or 2 of the last 3 frames at least this sure
+const uint32_t SERVER_SILENT_MS = 8000;      // no count from the backend for this long: the board counts by itself
 
 // Seeed's camera pin map for the Sense board (same as Velxio's camera example)
 #define XCLK_GPIO_NUM 10
@@ -76,6 +81,15 @@ uint8_t* arena = nullptr;
 tflite::MicroInterpreter* interpreter = nullptr;
 bool votes[3] = {false, false, false};
 int voteIdx = 0;
+
+// Backup head count: an 80x60 grey picture compared with the empty room (all in PSRAM, ~24 KB).
+const int GW = 80, GH = 60, GN = GW * GH;
+const int DIFF = 28;                         // grey levels (0-255) a pixel must differ from the empty room
+const int MIN_BLOB = 72;                     // pixels (1.5% of the picture) for a changed area to count as a person
+const int MAX_PEOPLE = 8;
+uint8_t *grey = nullptr, *emptyRoom = nullptr, *changed = nullptr;
+uint16_t* todo = nullptr;                    // pixel stack for the area search (each pixel at most once)
+bool emptyKnown = false;                     // seen the room empty at least once (needed for a count)
 
 bool startCamera() {
   camera_config_t c = {};
@@ -145,6 +159,87 @@ float personScore(camera_fb_t* fb) {
   if (interpreter->Invoke() != kTfLiteOk) return -1;
   TfLiteTensor* out = interpreter->output(0);
   return (out->data.int8[1] - out->params.zero_point) * out->params.scale;   // index 1 = person
+}
+
+// --- backup head count (begin) ---
+// Grey 80x60 picture of a BGR frame (w x h): every cell is the average of its block of pixels.
+void toGrey(const uint8_t* bgr, int w, int h, uint8_t* out) {
+  for (int y = 0; y < GH; y++) {
+    const int y0 = y * h / GH, y1 = (y + 1) * h / GH;
+    for (int x = 0; x < GW; x++) {
+      const int x0 = x * w / GW, x1 = (x + 1) * w / GW;
+      uint32_t sum = 0, n = 0;
+      for (int yy = y0; yy < y1; yy++)
+        for (int xx = x0; xx < x1; xx++, n++) {
+          const uint8_t* p = bgr + 3 * (yy * w + xx);
+          sum += (29u * p[0] + 150u * p[1] + 77u * p[2]) >> 8;   // blue, green, red weights (add up to 256)
+        }
+      out[y * GW + x] = n ? (uint8_t)(sum / n) : 0;
+    }
+  }
+}
+
+// Number of person-sized changed areas between the picture and the empty room. The whole picture's brightness
+// change is taken out first (the camera's exposure), every changed pixel is grown by one pixel so the parts of one
+// person join up, and areas smaller than MIN_BLOB are ignored.
+int countAreas(const uint8_t* now, const uint8_t* empty, uint8_t* mark, uint16_t* stack) {
+  int32_t shift = 0;
+  for (int i = 0; i < GN; i++) shift += (int32_t)now[i] - empty[i];
+  shift /= GN;
+  for (int i = 0; i < GN; i++) {
+    const int32_t d = (int32_t)now[i] - empty[i] - shift;
+    mark[i] = (d > DIFF || d < -DIFF) ? 1 : 0;
+  }
+  for (int y = 0; y < GH; y++)                       // grow: neighbours of a changed pixel become 2
+    for (int x = 0; x < GW; x++) {
+      if (mark[y * GW + x] != 1) continue;
+      for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+          const int yy = y + dy, xx = x + dx;
+          if (yy >= 0 && yy < GH && xx >= 0 && xx < GW && mark[yy * GW + xx] == 0) mark[yy * GW + xx] = 2;
+        }
+    }
+  int people = 0;
+  for (int i = 0; i < GN; i++) {                     // connected areas (4 neighbours), each pixel visited once
+    if (!mark[i]) continue;
+    int top = 0, area = 0;
+    stack[top++] = (uint16_t)i;
+    mark[i] = 0;
+    while (top > 0) {
+      const int p = stack[--top], x = p % GW, y = p / GW;
+      area++;
+      if (x > 0 && mark[p - 1]) { mark[p - 1] = 0; stack[top++] = (uint16_t)(p - 1); }
+      if (x < GW - 1 && mark[p + 1]) { mark[p + 1] = 0; stack[top++] = (uint16_t)(p + 1); }
+      if (y > 0 && mark[p - GW]) { mark[p - GW] = 0; stack[top++] = (uint16_t)(p - GW); }
+      if (y < GH - 1 && mark[p + GW]) { mark[p + GW] = 0; stack[top++] = (uint16_t)(p + GW); }
+    }
+    if (area >= MIN_BLOB) people++;
+  }
+  return people < MAX_PEOPLE ? people : MAX_PEOPLE;
+}
+// --- backup head count (end) ---
+
+// The board counts by itself (emergency backup only: less accurate than the backend's YOLO): presence from the
+// person model; while someone is there and the empty room is known, a head count from the changed areas (at least 1).
+// Adds presence/person_score/people and "backup":true to the reading, so the website can say it is a backup count.
+void boardCount(camera_fb_t* fb, String& json) {
+  const float score = personScore(fb);              // also leaves the frame in rgb
+  if (score < 0) return;
+  votes[voteIdx++ % 3] = score >= VOTE_SCORE;
+  const int sure = votes[0] + votes[1] + votes[2];
+  const bool present = score >= ARRIVAL_SCORE || sure >= 2;
+  json += ",\"backup\":true,\"person_score\":" + String(score, 2) + ",\"presence\":" + (present ? "true" : "false");
+  if (!grey || !emptyRoom || !changed || !todo) return;
+  toGrey(rgb, FW, FH, grey);
+  if (!present && sure == 0) {                       // empty in the last 3 frames: remember what empty looks like
+    if (!emptyKnown) memcpy(emptyRoom, grey, GN);
+    else for (int i = 0; i < GN; i++) emptyRoom[i] = (uint8_t)((3 * emptyRoom[i] + grey[i] + 2) / 4);
+    emptyKnown = true;
+  }
+  if (present && emptyKnown) {
+    const int n = countAreas(grey, emptyRoom, changed, todo);
+    json += ",\"people\":" + String(n > 0 ? n : 1);
+  }
 }
 
 // --- microphone: read all the time in its own task (noise level + speech for voice commands) ---
@@ -228,13 +323,27 @@ void micTask(void*) {
 
 WiFiClient net;
 PubSubClient mqtt(net);
-String readingsTopic, frameTopic, audioTopic;
+String readingsTopic, frameTopic, audioTopic, countTopic;
+volatile uint32_t serverCountAt = 0;               // millis() of the backend's last count (0 = none yet)
+
+// The only subscription: the backend counted one of our frames.
+void onMessage(char*, byte*, unsigned int) {
+  serverCountAt = millis();
+  if (serverCountAt == 0) serverCountAt = 1;
+}
+
+bool serverCounts() {
+  return SEND_FRAMES && serverCountAt != 0 && millis() - serverCountAt < SERVER_SILENT_MS;
+}
 
 bool mqttReady() {
   if (WiFi.status() != WL_CONNECTED) return false;
   if (mqtt.connected()) return true;
   String id = String("xiao-") + String((uint32_t)ESP.getEfuseMac(), HEX);
-  if (mqtt.connect(id.c_str())) return true;
+  if (mqtt.connect(id.c_str())) {
+    if (SEND_FRAMES) mqtt.subscribe(countTopic.c_str());
+    return true;
+  }
   Serial.printf("MQTT connect failed (%d)\n", mqtt.state());
   return false;
 }
@@ -315,12 +424,13 @@ void setup() {
   camOk = startCamera();
   if (camOk) Serial.printf("CAM OK (%dx%d)\n", FW, FH);
   else Serial.println("CAM FAILED");
-  if (!SEND_FRAMES) {
-    modelOk = startModel();
-    Serial.println(modelOk ? "MODEL OK (on-board presence)" : "MODEL FAILED");
-  } else {
-    Serial.println("FRAMES ON: people and items are detected by the backend");
-  }
+  modelOk = startModel();                            // the board's own count: backup, or the only one without a key
+  grey = (uint8_t*)heap_caps_malloc(GN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  emptyRoom = (uint8_t*)heap_caps_malloc(GN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  changed = (uint8_t*)heap_caps_malloc(GN, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  todo = (uint16_t*)heap_caps_malloc(GN * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  Serial.println(modelOk ? "MODEL OK (the board's own count)" : "MODEL FAILED");
+  if (SEND_FRAMES) Serial.println("FRAMES ON: the backend counts people and items; the board counts if it goes quiet");
   mic.setPinsPdmRx(42, 41);
   micOk = mic.begin(I2S_MODE_PDM_RX, RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO);
   ring = (int16_t*)heap_caps_malloc(RING * 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -335,10 +445,13 @@ void setup() {
   readingsTopic = String("aau-hack26/rooms/") + ROOM_ID + "/readings";
   frameTopic = String("aau-hack26/rooms/") + ROOM_ID + "/frame";
   audioTopic = String("aau-hack26/rooms/") + ROOM_ID + "/audio";
+  countTopic = String("aau-hack26/rooms/") + ROOM_ID + "/count";
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
+  mqtt.setCallback(onMessage);
 }
 
 uint32_t lastFrame = 0, sent = 0, failed = 0;
+bool countedByServer = false;                        // for the serial message when the counter changes
 
 void loop() {
   while (millis() - lastFrame < FRAME_EVERY_MS) {   // speech goes out as soon as it is there
@@ -353,25 +466,23 @@ void loop() {
   if (HAS_DISPLAY) json += ",\"display\":true";
   if (SEND_SPEECH ? (bool)utterance : speechNow(db)) json += ",\"speech\":true";
 
+  const bool server = serverCounts();
+  if (SEND_FRAMES && server != countedByServer) {
+    countedByServer = server;
+    Serial.println(server ? "COUNT: the backend counts (YOLO)"
+                          : "COUNT: no count from the backend for 8 s, the board counts by itself");
+  }
   camera_fb_t* fb = camOk && !utterance ? esp_camera_fb_get() : nullptr;   // no frames while speech is sent
   if (fb) {
 #if SEND_FRAMES
     const uint32_t t0 = millis();
     size_t jpgLen;
-    const bool ok = sendFrame(fb, jpgLen);
+    const bool ok = sendFrame(fb, jpgLen);              // always: the backend takes over again when it is back
     ok ? sent++ : failed++;
     Serial.printf("frame %u bytes -> %s (%lums, %lu sent, %lu failed)\n", (unsigned)jpgLen, ok ? "sent" : "FAILED",
                   (unsigned long)(millis() - t0), (unsigned long)sent, (unsigned long)failed);
-#else
-    if (modelOk) {
-      const float score = personScore(fb);
-      if (score >= 0) {
-        votes[voteIdx++ % 3] = score >= VOTE_SCORE;
-        const bool present = score >= ARRIVAL_SCORE || (votes[0] + votes[1] + votes[2]) >= 2;
-        json += ",\"person_score\":" + String(score, 2) + ",\"presence\":" + (present ? "true" : "false");
-      }
-    }
 #endif
+    if (!server && modelOk) boardCount(fb, json);
     esp_camera_fb_return(fb);
   } else if (camOk && !utterance) {
     Serial.println("no camera frame (is the Camera button on?)");
