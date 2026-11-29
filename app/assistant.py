@@ -6,6 +6,7 @@ day, time, length, people, purpose, private/shared and building; whatever is mis
 answer says what was understood so the user can check it. Rooms come from booking.suggest (same rules as booking).
 """
 
+import random
 import re
 from datetime import datetime, timedelta
 
@@ -41,23 +42,41 @@ GROUP_SIZES = {r"zu zweit": 2, r"zu dritt": 3, r"zu viert": 4, r"zu fünft": 5, 
                r"(?<!uns )\ballein\b": 1}
 
 
-# Furniture of a few rooms (made-up demo data). Not shown anywhere on the site: only the assistant uses it, when
-# someone asks for a sofa, a big table or cushion seats ("ok, I want a room with a comfortable sofa").
+# Furniture of every bookable room (made-up demo data). The assistant finds rooms by it ("a room with a sofa",
+# "a projector and a whiteboard") and the site shows it (GET /api/rooms/{id} "furniture"). Sofa, big table and cushion
+# seats are hand-picked for a few rooms; every room also gets 2-4 common pieces, the same on every laptop (seeded with
+# the room id).
 FURNITURE = {
     "sofa": {"N.1.45", "V.1.08", "O.1.09", "S.1.05", "Z.1.04", "N.2.38"},
     "big_table": {"N.1.43", "L.2.09", "S.2.37", "V.1.34", "Z.1.09", "N.0.45"},
     "cushions": {"N.0.16", "O.1.09", "V.1.08", "N.2.38", "S.1.42", "Z.0.01"},
 }
+COMMON = ["whiteboard", "projector", "screen", "flipchart", "plants", "standing_desk"]
 FURNITURE_WORDS = [
     ("sofa", r"sofas?|couch(es)?|settee|lounge|armchairs?|sessel|polstergarnitur"),
-    ("big_table", r"(big|large|long|huge|wide|conference)\s+(table|desk)s?|\btables?\b|\bdesks?\b|tisch(e|en)?\b"),
+    ("big_table", r"(big|large|long|huge|wide|conference)\s+(table|desk)s?|(?<!standing )\btables?\b|"
+                  r"(?<!standing )\bdesks?\b|(?<!steh)tisch(e|en)?\b"),
     ("cushions", r"cushions?|pillows?|bean ?bags?|sitzs(a|ä)cke?|kissen|polster(?!garnitur)"),
+    ("whiteboard", r"white ?boards?|\btafel\b"),
+    ("projector", r"projectors?|beamer"),
+    ("screen", r"\b(tv|screens?|monitors?|displays?|bildschirme?|fernseher)\b|hdmi"),
+    ("flipchart", r"flip ?charts?"),
+    ("plants", r"\bplants?\b|pflanzen?\b"),
+    ("standing_desk", r"standing (desk|table)s?|stehtische?|stand-?up desks?"),
 ]
 COMFY = r"comfortable|comfy|cosy|cozy|gemütlich|bequem"   # alone: a sofa or cushion seats will do
 
 
 def furniture_of(room_id: str) -> set[str]:
-    return {kind for kind, rooms in FURNITURE.items() if room_id in rooms}
+    rnd = random.Random(f"furniture|{room_id}")
+    return ({kind for kind, rooms in FURNITURE.items() if room_id in rooms}
+            | set(rnd.sample(COMMON, rnd.randint(2, 4))))
+
+
+def furniture_list(room_id: str) -> list[str]:
+    """furniture_of in a fixed order (hand-picked pieces first), for the site."""
+    has = furniture_of(room_id)
+    return [kind for kind in [*FURNITURE, *COMMON] if kind in has]
 
 
 def number(word: str) -> int:
