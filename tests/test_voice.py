@@ -263,3 +263,15 @@ def test_gleb_switched_off_on_the_display_ignores_okay_gleb(app_env):
     c.post(url, json={"on": True}, headers={"X-Display-Token": display.TOKEN})
     assert say("Okay Gleb, play rain")["text"] == "Okay Gleb, play rain"             # back on: answers again
     assert shown()["on"] is True
+
+
+def test_voice_booking_goes_to_whoever_has_the_room_now(app_env):
+    s1 = user(1)
+    assert book(s1, room=ROOM, start="2026-11-27T10:00", hours=1, mode="partial", seats=1).status_code == 201
+    r = say("Okay Gleb, book the room at 3 pm")
+    assert r["ok"] and r["message"] == f"Booked {ROOM}, 15:00-16:00, for Student 1"
+    mine = s1.get("/api/bookings/mine").json()
+    voice_booking = next(b for b in mine if b["id"] == r["booking_id"])          # in Student 1's My bookings
+    assert voice_booking["start"][11:16] == "15:00"
+    assert s1.delete(f"/api/bookings/{r['booking_id']}").status_code in (200, 204)   # and Student 1 can cancel it
+    assert all(b["id"] != r["booking_id"] or b["status"] == "cancelled" for b in s1.get("/api/bookings/mine").json())

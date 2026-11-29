@@ -106,6 +106,10 @@ favourites); run it again for fresh data, `--clear` removes it.
   `app/hosts.py`). Normally the one started first; on the laptop that should always serve it, create an empty file
   `board_host` in the repo folder (git ignores it) or start the backend with `BOARD_HOST=1`: then it takes the board
   even from a backend that started earlier (the others keep their website). `BOARD_HOST=0` switches the file off.
+- **Voice bookings go to the person in the room:** "Okay Gleb, book the room at 3 pm" books on the account of whoever
+  has a booking of that room running right now (they are in the room), so it shows in their My bookings and they can
+  cancel it there; Gleb says "Booked Z.1.04, 15:00-16:00, for Student 1". If nobody's booking is running, it goes on
+  the shared "Voice booking" account as before.
 - **Voice commands:** start the sentence with "Okay Gleb", then "book the room at 3 pm", "play rain", "take a
   selfie" or "set a break for 10 minutes", while the board runs (Mic button on in Velxio). The board's microphone is
   the listening signal ("Listening…" on the display); the laptop's microphone records the sentence (Velxio's simulated one loses
