@@ -677,14 +677,16 @@ function renderSheetHead() {
 // Beside the calendar: the room's tags (app/room_info.py `about.features`: walk, step-free, equipment) and its
 // furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), as chips
 function roomTags(r) {
+  const seen = new Set();   // once each (a projector is in both lists)
   const items = [...(r.about?.features || []).map((f) => [f.icon, f[lang] ?? f.en]),
-    ...(r.furniture || []).map((k) => ["🪑", t(`furniture_${k}`)])];
+    ...(r.furniture || []).map((k) => ["🪑", t(`furniture_${k}`)])].filter(([, text]) => !seen.has(text) && seen.add(text));
   return items.length ? `<ul class="feature-chips">${items.map(([icon, text]) =>
     `<li><span aria-hidden="true">${icon}</span>${esc(text)}</li>`).join("")}</ul>` : "";
 }
 // The room's furniture (sofa, big table, cushion seats: app/assistant.py FURNITURE, the same the assistant uses), then
 // the room's tags (app/room_info.py `about.features`): one quiet line.
-const featureItems = (r) => [...(r.furniture || []).map((k) => t(`furniture_${k}`)), ...(r.about?.features || []).map((f) => f[lang] ?? f.en)];
+const featureItems = (r) => [...new Set([...(r.furniture || []).map((k) => t(`furniture_${k}`)),
+  ...(r.about?.features || []).map((f) => f[lang] ?? f.en)])];   // once each (a projector is in both lists)
 function roomFeatures(r) {
   const items = featureItems(r);
   return items.length ? `<p class="room-kit">${items.map(esc).join(" · ")}</p>` : "";
