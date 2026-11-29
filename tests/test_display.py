@@ -195,3 +195,16 @@ def test_selfie_preview_from_the_board_camera(app_env):
     got = act("camera", method="get")
     assert got.status_code == 200 and got.content == b"\xff\xd8frame" and got.headers["content-type"] == "image/jpeg"
     assert got.headers["cache-control"] == "no-store"
+
+
+def test_display_window_only_for_the_board_room(monkeypatch):
+    for state in (display.board_seen, display.board_started):
+        state.clear()
+    launcher = display.Launcher.__new__(display.Launcher)
+    launcher.browser, launcher.windows, launcher.opened = "chrome", {}, {}
+    display.heard("V.1.03")                      # a reading with "display": true for another room
+    assert not launcher.wanted("V.1.03")
+    display.heard("Z.1.04")
+    assert launcher.wanted("Z.1.04")
+    for state in (display.board_seen, display.board_started):
+        state.clear()
